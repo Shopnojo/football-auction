@@ -17,7 +17,9 @@ Visit http://localhost:3000.
 - Responsive, full-width central auction stage with four team cards on each side on desktop
 - £500M default purse, 20-player squad default and two-goalkeeper minimum
 - Configurable purse, squad size, 10–180 second timer, and £0.25M / £0.5M / £1M bid increments
-- Configurable manager count (2–8), simulated team joining, automatic two-minute lobby countdown and local timer settlement
+- Configuration landing page is the first screen, with purse, squad size, timer, bid increment and manager count settings
+- Team-card layout adapts to the configured manager count
+- Simulated team joining, automatic two-minute lobby countdown and local timer settlement
 - Opening price, age, current league and average rating shown on the player card
 - Local demo player queue with an add-player form
 - Bid controls are displayed only on the local participant’s team card; no controls for other teams
