@@ -6,7 +6,7 @@ import { ArrowUpRight, Clock3, Crown, Gavel, Moon, Plus, Radio, RotateCcw, Setti
 type Player = { id: string; name: string; age: number; club: string; league: string; position: string; rating: number; startPrice: number; image?: string };
 type Team = { name: string; manager: string; initials: string; color: string; budget: number; spent: number; squad: Player[]; };
 type Activity = { time: string; text: string; type: "bid" | "sold" | "info" };
-type Config = { purse: number; squadSize: number; duration: number; increment: number };
+type Config = { purse: number; squadSize: number; duration: number; increment: number; managerCount: number };
 const DEMO_PLAYERS: Player[] = [
  {id:"p1",name:"M. Oyarzabal",age:28,club:"Real Sociedad",league:"La Liga",position:"Forward",rating:7.2,startPrice:5,image:"https://commons.wikimedia.org/wiki/Special:FilePath/Mikel_Oyarzabal_2020.jpg"},
  {id:"p2",name:"Jude Bellingham",age:23,club:"Real Madrid",league:"La Liga",position:"Midfielder",rating:7.5,startPrice:8,image:"https://commons.wikimedia.org/wiki/Special:FilePath/Jude_Bellingham_2023.jpg"},
@@ -29,12 +29,12 @@ const timeNow=()=>new Date().toLocaleTimeString("en-GB",{hour12:false});
 const makeTeams=(purse:number):Team[]=>TEAM_SEEDS.map(([name,manager,initials,color])=>({name,manager,initials,color,budget:purse,spent:0,squad:[]}));
 
 export default function AuctionRoom(){
- const [config,setConfig]=useState<Config>({purse:500,squadSize:20,duration:30,increment:.5});
+ const [config,setConfig]=useState<Config>({purse:500,squadSize:20,duration:30,increment:.5,managerCount:8});
  const [teams,setTeams]=useState<Team[]>(()=>makeTeams(500));
  const [players,setPlayers]=useState<Player[]>(DEMO_PLAYERS);
  const [queue,setQueue]=useState<string[]>(DEMO_PLAYERS.map(p=>p.id));
  const [playerIndex,setPlayerIndex]=useState(0);
- const [seconds,setSeconds]=useState(30);
+ const [seconds,setSeconds]=useState(30);\n const [joinedTeams,setJoinedTeams]=useState<number[]>([0]);\n const [lobbySeconds,setLobbySeconds]=useState(120);
  const [currentBid,setCurrentBid]=useState(0);
  const [leader,setLeader]=useState(-1);
  const [myTeam,setMyTeam]=useState(0);
@@ -57,12 +57,12 @@ export default function AuctionRoom(){
  const goalkeepers=currentTeam.squad.filter(p=>p.position==="Goalkeeper").length;
  const squadFull=currentTeam.squad.length>=config.squadSize;
  const goalkeeperSlotsNeeded=Math.max(0,2-goalkeepers);
- const mustBuyGoalkeeper=player?.position!=="Goalkeeper" && currentTeam.squad.length>=config.squadSize-goalkeeperSlotsNeeded;
+ const mustBuyGoalkeeper=player?.position!=="Goalkeeper" && currentTeam.squad.length>=config.squadSize-goalkeeperSlotsNeeded;\n const lobbyReady=joinedTeams.length>=config.managerCount;
  const soldCount=soldIds.length;
  const unsoldCount=unsoldIds.length;
  const rosterPlayers=useMemo(()=>currentTeam.squad,[currentTeam.squad]);
 
- useEffect(()=>{if(!running||complete)return;const timer=window.setInterval(()=>setSeconds(s=>Math.max(0,s-1)),1000);return()=>window.clearInterval(timer)},[running,complete]);
+ useEffect(()=>{if(!lobbyReady||running||complete)return;const timer=window.setInterval(()=>setLobbySeconds(s=>Math.max(0,s-1)),1000);return()=>window.clearInterval(timer)},[lobbyReady,running,complete]);\n useEffect(()=>{if(!lobbyReady||running||complete||lobbySeconds!==0)return;setRunning(true);setSeconds(config.duration);log("All required managers joined · auction started automatically","info");setToast("Lobby countdown complete. Auction is live.");},[lobbyReady,running,complete,lobbySeconds,config.duration]);\n useEffect(()=>{if(!lobbyReady&&!running)setLobbySeconds(120)},[lobbyReady,running]);
  useEffect(()=>{if(!running||complete||seconds!==0)return;const timeout=window.setTimeout(()=>settleLot(),200);return()=>window.clearTimeout(timeout)},[seconds,running,complete,leader,currentBid,playerIndex]);
  useEffect(()=>{if(!toast)return;const id=window.setTimeout(()=>setToast(""),2800);return()=>window.clearTimeout(id)},[toast]);
  function log(text:string,type:Activity["type"]="info"){setActivity(prev=>[{time:timeNow(),text,type},...prev].slice(0,8))}
@@ -94,9 +94,9 @@ export default function AuctionRoom(){
   setTeams(makeTeams(config.purse));setPlayerIndex(0);setSeconds(config.duration);setCurrentBid(0);setLeader(-1);setRunning(false);setSoldIds([]);setUnsoldIds([]);setActivity([{time:timeNow(),text:"Auction reset · ready to start",type:"info"}]);setCustomBid("");setToast("Auction reset to its configured starting state.");
  }
  function applyConfig(){
-  if(!Number.isFinite(config.purse)||config.purse<=0||!Number.isInteger(config.squadSize)||config.squadSize<2||config.squadSize>40||!Number.isInteger(config.duration)||config.duration<10||config.duration>180||![.25,.5,1].includes(config.increment)){setToast("Check purse, squad size, duration and increment settings.");return}
+  if(!Number.isFinite(config.purse)||config.purse<=0||!Number.isInteger(config.squadSize)||config.squadSize<2||config.squadSize>40||!Number.isInteger(config.duration)||config.duration<10||config.duration>180||!Number.isInteger(config.managerCount)||config.managerCount<2||config.managerCount>8||![.25,.5,1].includes(config.increment)){setToast("Check purse, squad size, duration and increment settings.");return}
   if(soldIds.length||playerIndex>0||running){setToast("Settings can only change before the auction starts. Reset first.");return}
-  setTeams(makeTeams(config.purse));setSeconds(config.duration);setSettingsOpen(false);setToast("Auction settings saved.");
+  setTeams(makeTeams(config.purse));setSeconds(config.duration);setLobbySeconds(120);setJoinedTeams([0]);setSettingsOpen(false);setToast("Auction settings saved. Managers can now join.");
  }
  function addPlayer(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const name=draft.name.trim();if(!name){setToast("Enter a player name.");return}
