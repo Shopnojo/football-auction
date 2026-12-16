@@ -1,6 +1,6 @@
-# Touchline — Football Auction Prototype
+# DraftLedger — Football Auction Prototype
 
-A Next.js UI prototype for an eight-manager football auction.
+A responsive Next.js prototype for an eight-manager football auction, built around the reference layout: a central auction lot, eight surrounding team cards, and a latest-activity feed.
 
 ## Run locally
 
@@ -11,18 +11,26 @@ npm run dev
 
 Visit http://localhost:3000.
 
-## Demo features
-- Eight participant cards and a £250M starting purse model
-- Larger, more readable typography with the existing dark-green/lime palette
-- Player photo-card presentation
-- Five-season appearances, goals and assists table
-- Quick bids (+£1M, +£5M, +£10M) and custom bid entry
-- Client-side 30-second timer: highest bid wins at expiry; no bids means the player is passed
-- Simulated activity feed and automatic lot progression
+## Current prototype features
+
+- Reference-inspired editorial design with light/dark mode toggle
+- Eight team cards surrounding the central auction stage
+- £500M default purse, 20-player squad default and two-goalkeeper minimum
+- Configurable purse, squad size, 10–180 second timer, and £0.25M / £0.5M / £1M bid increments
+- Start, pause, reset and automatic local timer settlement
+- Opening price, age, current league and average rating shown on the player card
+- Local demo player queue with an add-player form
+- Bid validation against remaining purse, squad capacity, starting price and required goalkeeper slots
+- Winning players added to the selected team's squad; team spend and available purse update
+- Latest activity feed, squad summary, goalkeeper count and roster
 - Responsive desktop and mobile layouts
+
+## Valuation model status
+
+The valuation formula's structure is agreed in principle: age has the greatest influence, five-season average rating is second, and league strength is third. The numerical curve and multipliers have not yet been calibrated. Until that work is completed, sample players use illustrative manually assigned starting prices and ratings. Do not treat the sample data as real-world player valuations or verified historical statistics.
 
 ## Important limitations before real use
 
-This is still a frontend-only demo. The auction state is held in one browser and is not synchronized across participants. Automatic settlement is also client-side and is not authoritative. Before using it for a real auction, implement authenticated rooms, server-side bid validation, transactional purse deductions and sale records, realtime synchronization, and a trusted server-side timer/settlement worker.
+This is a frontend-only demo. State lives in the current browser and is not synchronized between participants. Client-side bidding and settlement are not authoritative. Before a real room can be used, implement authenticated rooms, server-side bid validation, transactional purse deductions and sale records, realtime synchronization, and a trusted server-side timer/settlement worker.
 
-Player statistics are illustrative sample values for layout testing, not verified historical records. Replace them with season-specific data from a properly licensed football data provider before production use. Player photos are external Wikimedia Commons files; review each image's attribution and license before public/commercial release.
+The current player pool is a demo dataset. Replace it with verified player records and appropriately licensed photos/data before production use.
