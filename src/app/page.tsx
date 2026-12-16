@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowUpRight, Clock3, Crown, Gavel, Moon, Plus, Radio, RotateCcw, Settings2, ShieldCheck, Sun, Users, Wallet, X } from "lucide-react";
 
 type Player = { id: string; name: string; age: number; club: string; league: string; position: string; rating: number; startPrice: number; image?: string };
@@ -98,7 +98,7 @@ export default function AuctionRoom(){
   if(soldIds.length||playerIndex>0||running){setToast("Settings can only change before the auction starts. Reset first.");return}
   setTeams(makeTeams(config.purse));setSeconds(config.duration);setSettingsOpen(false);setToast("Auction settings saved.");
  }
- function addPlayer(e:React.FormEvent<HTMLFormElement>){
+ function addPlayer(e:FormEvent<HTMLFormElement>){
   e.preventDefault();const name=draft.name.trim();if(!name){setToast("Enter a player name.");return}
   const p:Player={id:`custom-${Date.now()}`,name,age:Number(draft.age),club:draft.club.trim()||"Club not set",league:draft.league,position:draft.position,rating:Number(draft.rating),startPrice:Number(draft.startPrice)};
   if(!Number.isFinite(p.age)||p.age<16||p.age>50||!Number.isFinite(p.rating)||p.rating<0||p.rating>10||!Number.isFinite(p.startPrice)||p.startPrice<.25){setToast("Check the age, rating and starting price.");return}
