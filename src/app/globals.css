@@ -94,3 +94,20 @@ body{font-size:14px}
  .activity-row{font-size:11px}
  .settle-card p{font-size:11px}
 }
+
+
+/* Demo auction completion state */
+.auction-complete{min-height:520px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:36px 24px;background:radial-gradient(ellipse at 50% 20%,#2b3b2b 0%,transparent 55%),#19211b;border:1px solid #354033;border-radius:7px}
+.auction-complete>.eyebrow{color:var(--green)}
+.complete-mark{display:grid;place-items:center;width:58px;height:58px;margin:22px 0 12px;border:1px solid #708b56;border-radius:50%;background:#c5ed8018;color:var(--green);font-size:28px}
+.auction-complete h2{margin:0;color:#f0f3ec;font:500 clamp(36px,4vw,54px)/1.1 var(--display)}
+.auction-complete h2 span{color:var(--green)}
+.auction-complete>p{max-width:390px;color:#a0ad99;font-size:13px;line-height:1.7}
+.complete-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;margin:24px 0}
+.complete-summary>div{display:flex;flex-direction:column;gap:9px;padding:14px 8px;background:#202a21;border:1px solid #354033;border-radius:5px}
+.complete-summary span{font:9px var(--mono);letter-spacing:.04em;color:#8c9a86}
+.complete-summary strong{font:500 28px var(--display);color:#edf2e8}
+.restart-auction{display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 16px;border:0;border-radius:4px;background:var(--green);color:#172015;font:700 10px var(--mono);letter-spacing:.04em}
+.restart-auction:hover{background:#d7f79b}
+.complete-note{max-width:360px;margin-top:14px;color:#778573;font-size:10px;line-height:1.5}
+@media(max-width:420px){.auction-complete{min-height:430px;padding:28px 14px}.complete-summary{gap:5px}.complete-summary>div{padding:12px 4px}.complete-summary span{font-size:7px}.complete-summary strong{font-size:23px}.restart-auction{padding:0 10px;font-size:9px}}
