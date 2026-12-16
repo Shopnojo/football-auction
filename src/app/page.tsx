@@ -55,7 +55,9 @@ export default function AuctionRoom(){
  const currentTeam=teams[myTeam];
  const remaining=currentTeam.budget-currentTeam.spent;
  const goalkeepers=currentTeam.squad.filter(p=>p.position==="Goalkeeper").length;
- const squadFull=currentTeam.squad.length>=config.squadSize;\n const goalkeeperSlotsNeeded=Math.max(0,2-goalkeepers);\n const mustBuyGoalkeeper=player?.position!=="Goalkeeper" && currentTeam.squad.length>=config.squadSize-goalkeeperSlotsNeeded;
+ const squadFull=currentTeam.squad.length>=config.squadSize;
+ const goalkeeperSlotsNeeded=Math.max(0,2-goalkeepers);
+ const mustBuyGoalkeeper=player?.position!=="Goalkeeper" && currentTeam.squad.length>=config.squadSize-goalkeeperSlotsNeeded;
  const soldCount=soldIds.length;
  const unsoldCount=unsoldIds.length;
  const rosterPlayers=useMemo(()=>currentTeam.squad,[currentTeam.squad]);
@@ -68,7 +70,8 @@ export default function AuctionRoom(){
   if(!running){setToast("Start the auction before bidding.");return}
   if(complete||!player){setToast("There are no players left in the queue.");return}
   if(leader===myTeam){setToast("Your team already holds the highest bid.");return}
-  if(squadFull){setToast("Your squad is full.");return}\n  if(mustBuyGoalkeeper){setToast("Your remaining squad slots are reserved for the two required goalkeepers.");return}
+  if(squadFull){setToast("Your squad is full.");return}
+  if(mustBuyGoalkeeper){setToast("Your remaining squad slots are reserved for the two required goalkeepers.");return}
   if(amount<=currentBid){setToast(`Bid must exceed ${money(currentBid)}.`);return}
   if(amount>remaining){setToast("That bid exceeds your remaining purse.");return}
   if(currentBid===0&&amount<player.startPrice){setToast(`Opening bid must be at least ${money(player.startPrice)}.`);return}
