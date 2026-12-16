@@ -14,13 +14,13 @@ Visit http://localhost:3000.
 ## Current prototype features
 
 - Reference-inspired editorial design with light/dark mode toggle
-- Eight team cards surrounding the central auction stage
+- Responsive, full-width central auction stage with four team cards on each side on desktop
 - £500M default purse, 20-player squad default and two-goalkeeper minimum
 - Configurable purse, squad size, 10–180 second timer, and £0.25M / £0.5M / £1M bid increments
-- Start, pause, reset and automatic local timer settlement
+- Configurable manager count (2–8), simulated team joining, automatic two-minute lobby countdown and local timer settlement
 - Opening price, age, current league and average rating shown on the player card
 - Local demo player queue with an add-player form
-- Bid validation against remaining purse, squad capacity, starting price and required goalkeeper slots
+- Bid controls are displayed only on the local participant’s team card; no controls for other teams\n- Bid validation against remaining purse, squad capacity, starting price and required goalkeeper slots
 - Winning players added to the selected team's squad; team spend and available purse update
 - Latest activity feed, squad summary, goalkeeper count and roster
 - Responsive desktop and mobile layouts
@@ -31,6 +31,6 @@ The valuation formula's structure is agreed in principle: age has the greatest i
 
 ## Important limitations before real use
 
-This is a frontend-only demo. State lives in the current browser and is not synchronized between participants. Client-side bidding and settlement are not authoritative. Before a real room can be used, implement authenticated rooms, server-side bid validation, transactional purse deductions and sale records, realtime synchronization, and a trusted server-side timer/settlement worker.
+This is a frontend-only demo. Team joining is simulated, and only the local team has bidding controls in this browser. State lives in the current browser and is not synchronized between participants. Client-side bidding and settlement are not authoritative; the UI arrangement is not a security boundary. Before a real room can be used, implement authenticated rooms, server-side bid validation, transactional purse deductions and sale records, realtime synchronization, and a trusted server-side timer/settlement worker.
 
 The current player pool is a demo dataset. Replace it with verified player records and appropriately licensed photos/data before production use.
