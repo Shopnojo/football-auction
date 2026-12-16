@@ -40,7 +40,8 @@ export default function AuctionRoom(){
  const [currentBid,setCurrentBid]=useState(0);
  const [leader,setLeader]=useState(-1);
  const myTeam=0;
- const [running,setRunning]=useState(false);\n const [enteredAuction,setEnteredAuction]=useState(false);
+ const [running,setRunning]=useState(false);
+ const [enteredAuction,setEnteredAuction]=useState(false);
  const [dark,setDark]=useState(false);
  const [settingsOpen,setSettingsOpen]=useState(false);
  const [playerFormOpen,setPlayerFormOpen]=useState(false);
@@ -63,7 +64,11 @@ export default function AuctionRoom(){
  const lobbyReady=joinedTeams.length>=config.managerCount;
  const soldCount=soldIds.length;
  const unsoldCount=unsoldIds.length;
- const rosterPlayers=useMemo(()=>currentTeam.squad,[currentTeam.squad]);\n const teamIndexes=Array.from({length:config.managerCount},(_,i)=>i);\n const splitAt=Math.ceil(config.managerCount/2);\n const leftTeamIndexes=teamIndexes.slice(0,splitAt);\n const rightTeamIndexes=teamIndexes.slice(splitAt);
+ const rosterPlayers=useMemo(()=>currentTeam.squad,[currentTeam.squad]);
+ const teamIndexes=Array.from({length:config.managerCount},(_,i)=>i);
+ const splitAt=Math.ceil(config.managerCount/2);
+ const leftTeamIndexes=teamIndexes.slice(0,splitAt);
+ const rightTeamIndexes=teamIndexes.slice(splitAt);
 
  useEffect(()=>{if(!lobbyReady||running||complete)return;const timer=window.setInterval(()=>setLobbySeconds(s=>Math.max(0,s-1)),1000);return()=>window.clearInterval(timer)},[lobbyReady,running,complete]);
  useEffect(()=>{if(!lobbyReady||running||complete||lobbySeconds!==0)return;setRunning(true);setSeconds(config.duration);log("All required managers joined · auction started automatically","info");setToast("Lobby countdown complete. Auction is live.");},[lobbyReady,running,complete,lobbySeconds,config.duration]);
@@ -71,7 +76,12 @@ export default function AuctionRoom(){
  useEffect(()=>{if(!running||complete||seconds!==0)return;const timeout=window.setTimeout(()=>settleLot(),200);return()=>window.clearTimeout(timeout)},[seconds,running,complete,leader,currentBid,playerIndex]);
  useEffect(()=>{if(!toast)return;const id=window.setTimeout(()=>setToast(""),2800);return()=>window.clearTimeout(id)},[toast]);
  function log(text:string,type:Activity["type"]="info"){setActivity(prev=>[{time:timeNow(),text,type},...prev].slice(0,8))}
- function joinTeam(i:number){if(i===0||joinedTeams.includes(i)||joinedTeams.length>=config.managerCount||running)return;setJoinedTeams(prev=>[...prev,i]);log(`${teams[i].name} joined the room`);setToast(`${teams[i].name} joined the room.`)}\n function createAuction(){\n  if(!Number.isFinite(config.purse)||config.purse<=0||!Number.isInteger(config.squadSize)||config.squadSize<2||config.squadSize>40||!Number.isInteger(config.duration)||config.duration<10||config.duration>180||!Number.isInteger(config.managerCount)||config.managerCount<2||config.managerCount>8||![.25,.5,1].includes(config.increment)){setToast("Check the auction settings before continuing.");return}\n  setTeams(makeTeams(config.purse));setPlayerIndex(0);setSeconds(config.duration);setLobbySeconds(120);setJoinedTeams([0]);setCurrentBid(0);setLeader(-1);setRunning(false);setSoldIds([]);setUnsoldIds([]);setActivity([{time:timeNow(),text:"Auction room created · waiting for managers to join",type:"info"}]);setEnteredAuction(true);setToast("Room created. Waiting for managers to join.");\n }\n function placeBid(amount:number){
+ function joinTeam(i:number){if(i===0||joinedTeams.includes(i)||joinedTeams.length>=config.managerCount||running)return;setJoinedTeams(prev=>[...prev,i]);log(`${teams[i].name} joined the room`);setToast(`${teams[i].name} joined the room.`)}
+ function createAuction(){
+  if(!Number.isFinite(config.purse)||config.purse<=0||!Number.isInteger(config.squadSize)||config.squadSize<2||config.squadSize>40||!Number.isInteger(config.duration)||config.duration<10||config.duration>180||!Number.isInteger(config.managerCount)||config.managerCount<2||config.managerCount>8||![.25,.5,1].includes(config.increment)){setToast("Check the auction settings before continuing.");return}
+  setTeams(makeTeams(config.purse));setPlayerIndex(0);setSeconds(config.duration);setLobbySeconds(120);setJoinedTeams([0]);setCurrentBid(0);setLeader(-1);setRunning(false);setSoldIds([]);setUnsoldIds([]);setActivity([{time:timeNow(),text:"Auction room created · waiting for managers to join",type:"info"}]);setEnteredAuction(true);setToast("Room created. Waiting for managers to join.");
+ }
+ function placeBid(amount:number){
   if(!running){setToast("Start the auction before bidding.");return}
   if(complete||!player){setToast("There are no players left in the queue.");return}
   if(leader===myTeam){setToast("Your team already holds the highest bid.");return}
