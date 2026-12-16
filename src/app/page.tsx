@@ -51,7 +51,8 @@ export default function AuctionRoom() {
  const player=players[playerIndex%players.length];
  const remaining=teams[myTeam].budget-teams[myTeam].spent;
  const totalGoals=useMemo(()=>player.seasons.reduce((sum,s)=>sum+s.goals,0),[player]);
- useEffect(()=>{const timer=window.setInterval(()=>setSeconds(s=>s>0?s-1:0),1000);return()=>window.clearInterval(timer)},[]);\n useEffect(()=>{if(seconds!==0)return;const timeout=window.setTimeout(()=>advanceLot(leader>=0),250);return()=>window.clearTimeout(timeout);},[seconds,leader,playerIndex]);
+ useEffect(()=>{const timer=window.setInterval(()=>setSeconds(s=>s>0?s-1:0),1000);return()=>window.clearInterval(timer)},[]);
+ useEffect(()=>{if(seconds!==0)return;const timeout=window.setTimeout(()=>advanceLot(leader>=0),250);return()=>window.clearTimeout(timeout);},[seconds,leader,playerIndex]);
  function placeBid(amount:number) {
   if(leader===myTeam){setToast("You already hold the highest bid.");return}
   if(amount<=currentBid){setToast(`Bid must exceed ${money(currentBid)}.`);return}
@@ -76,7 +77,7 @@ export default function AuctionRoom() {
    <div className="top-actions"><span className="avatar-me">SM</span><span className="you-label">Shopnojo<small>OWNER</small></span><button className="icon-button" aria-label="Room options" onClick={()=>setToast("Room options are a demo placeholder.")}><ChevronDown size={16}/></button></div>
   </header>
   <div className="page-wrap">
-   <section className="page-heading"><div><p className="eyebrow">MATCHDAY 01 <span/> SQUAD BUILDING</p><h1>The auction room<span>.</span></h1><p className="subhead">Eight managers. One table. Make every million count.</p></div><div className="heading-stats"><div><span>PLAYERS LEFT</span><strong>{50-playerIndex}<small> / 50</small></strong></div><div><span>ROOM STATUS</span><strong className="status-open"><i className="live-dot"/> LIVE</strong></div></div></section>
+   <section className="page-heading"><div><p className="eyebrow">MATCHDAY 01 <span/> SQUAD BUILDING</p><h1>The auction room<span>.</span></h1><p className="subhead">Eight managers. One table. Make every million count.</p></div><div className="heading-stats"><div><span>SAMPLE PLAYER POOL</span><strong>{players.length}<small> DEMO PLAYERS</small></strong></div><div><span>ROOM STATUS</span><strong className="status-open"><i className="live-dot"/> LIVE</strong></div></div></section>
    <div className="auction-layout">
     <aside className="team-column"><div className="section-kicker"><span>01</span> THE TABLE <b>04 TEAMS</b></div>{teams.slice(0,4).map((team,i)=><TeamCard key={team.name} team={team} index={i} leader={leader} active={i===myTeam} onClick={()=>setMyTeam(i)}/>)}<div className="side-note"><Users size={15}/><span>4 more managers<br/><b>across the table</b></span><ChevronDown size={14}/></div></aside>
     <section className="lot-column">
