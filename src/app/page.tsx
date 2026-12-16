@@ -94,7 +94,8 @@ export default function AuctionRoom(){
   setTeams(makeTeams(config.purse));setPlayerIndex(0);setSeconds(config.duration);setCurrentBid(0);setLeader(-1);setRunning(false);setSoldIds([]);setUnsoldIds([]);setActivity([{time:timeNow(),text:"Auction reset · ready to start",type:"info"}]);setCustomBid("");setToast("Auction reset to its configured starting state.");
  }
  function applyConfig(){
-  if(soldIds.length||playerIndex>0){setToast("Settings can only change before the auction starts. Reset first.");return}
+  if(!Number.isFinite(config.purse)||config.purse<=0||!Number.isInteger(config.squadSize)||config.squadSize<2||config.squadSize>40||!Number.isInteger(config.duration)||config.duration<10||config.duration>180||![.25,.5,1].includes(config.increment)){setToast("Check purse, squad size, duration and increment settings.");return}
+  if(soldIds.length||playerIndex>0||running){setToast("Settings can only change before the auction starts. Reset first.");return}
   setTeams(makeTeams(config.purse));setSeconds(config.duration);setSettingsOpen(false);setToast("Auction settings saved.");
  }
  function addPlayer(e:React.FormEvent<HTMLFormElement>){
