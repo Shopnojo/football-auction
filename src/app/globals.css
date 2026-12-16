@@ -7,3 +7,90 @@
 @media(max-width:760px){.topbar{height:60px;padding:0 16px}.room-meta{display:none}.top-actions{margin-left:auto}.you-label{display:none}.page-wrap{padding:26px 14px 0}.page-heading{align-items:flex-start;gap:18px;flex-direction:column;margin-bottom:22px}.heading-stats{width:100%;justify-content:flex-start;gap:28px}.auction-layout{display:flex;flex-direction:column;gap:16px}.lot-column{order:0;width:100%}.team-column{width:100%}.team-column:first-child{order:1}.right-team-column{order:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.team-column:first-child{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.team-column:first-child .section-kicker,.team-column:first-child .side-note{grid-column:1/-1}.team-card{padding:12px 10px}.team-identity strong{font-size:10px}.team-identity small{font-size:8px}.team-budget strong{font-size:15px}.team-budget span{font-size:7px}.team-bottom{font-size:8px}.player-hero{height:340px}.player-copy{top:90px;left:18px}.player-copy h2{font-size:47px}.hero-shade{background:linear-gradient(90deg,rgba(13,20,15,.91),rgba(13,20,15,.38) 75%),linear-gradient(0deg,rgba(11,17,12,.9),transparent 45%)}.bid-strip{grid-template-columns:.9fr 1fr;gap:8px;padding:13px 10px}.timer-ring{width:32px;height:32px}.timer-box{gap:7px}.timer-box span,.highest-bid>span{font-size:7px}.timer-box strong{font-size:20px}.highest-bid{padding-left:10px}.highest-bid strong{font-size:24px}.highest-bid small{font-size:8px}.leading-tag{font-size:8px}.bid-console{padding:13px 10px 11px}.console-title strong{font-size:11px}.console-title>span{font-size:7px}.bid-actions{flex-direction:column}.quick-bids button{flex:1;padding:0 8px}.custom-bid{width:100%;flex:auto}.custom-bid button{padding:0 12px}.console-foot{font-size:7px;gap:8px}.stats-card{padding:15px 10px 11px}.stats-head h3,.bottom-head h3,.settle-card h3{font-size:22px}.data-source{font-size:7px}.stat-summary{grid-template-columns:repeat(3,1fr);padding:11px 8px}.stat-summary .form-note{grid-column:1/-1;border-left:0;border-top:1px solid #3a4638;padding:10px 0 0}.stat-summary strong{font-size:23px}.season-row{grid-template-columns:.8fr .5fr .55fr .65fr 1.2fr;gap:4px}.table-header span{font-size:7px;letter-spacing:0}.season-row strong,.season-row>span,.contribution b{font-size:9px}.contribution{gap:4px}.data-disclaimer{font-size:8px}.bottom-grid{margin-top:16px;gap:12px}.activity-card,.settle-card{padding:15px 12px}.activity-row{grid-template-columns:6px 50px 1fr 12px;gap:7px;font-size:9px}.activity-time{font-size:8px}.settle-actions{flex-direction:column}.footer{flex-wrap:wrap;gap:12px}.footer>span:nth-child(2){display:none}}
 @media(max-width:390px){.brand{font-size:11px;gap:7px}.room-code{display:none}.page-wrap{padding-left:10px;padding-right:10px}.player-copy h2{font-size:41px}.player-details{gap:6px;font-size:7px}.player-hero{height:320px}.team-emblem{width:25px;height:25px}.team-identity strong{font-size:9px}.team-budget{gap:4px}.team-budget strong{font-size:14px}.bid-strip{grid-template-columns:1fr 1fr}.highest-bid strong{font-size:21px}.leading-tag{font-size:7px}.season-row{grid-template-columns:.75fr .4fr .45fr .5fr 1fr}.table-header span{font-size:6px}.contribution>div{display:none}.contribution{justify-content:flex-end}.stat-summary>div>span{font-size:7px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+
+/* Readability pass: larger type without changing the established palette. */
+body{font-size:14px}
+.brand{font-size:14px}
+.room-meta{font-size:10px}
+.room-meta strong{font-size:13px}
+.you-label{font-size:12px}
+.you-label small{font-size:9px}
+.eyebrow{font-size:10px}
+.subhead{font-size:14px}
+.heading-stats>div>span{font-size:9px}
+.team-card{min-height:112px;gap:10px}
+.team-identity strong{font-size:12px}
+.team-identity small{font-size:10px}
+.team-budget strong{font-size:18px}
+.team-budget small{font-size:8px}
+.team-bottom{font-size:10px}
+.team-emblem{font-size:12px}
+.section-kicker{font-size:10px}
+.section-kicker b{font-size:9px}
+.side-note{font-size:12px}
+.lot-number{font-size:11px}
+.pill-live{font-size:9px}
+.more-button{font-size:9px}
+.position-chip{font-size:9px}
+.player-club{font-size:10px}
+.player-details{font-size:10px}
+.hero-foot{font-size:9px}
+.timer-box span,.highest-bid>span{font-size:9px}
+.timer-box strong{font-size:25px}
+.highest-bid strong{font-size:30px}
+.highest-bid small{font-size:11px}
+.leading-tag{font-size:9px}
+.console-title strong{font-size:24px}
+.available{font-size:10px}
+.quick-bids button{font-size:12px}
+.custom-bid label,.custom-bid>span{font-size:12px}
+.custom-bid input{font-size:15px}
+.custom-bid button{font-size:10px}
+.console-foot{font-size:9px}
+.stats-head h3,.bottom-head h3,.settle-card h3{font-size:27px}
+.data-source{font-size:9px}
+.stat-summary>div>span{font-size:9px}
+.stat-summary strong{font-size:29px}
+.form-note span{font-size:11px}
+.season-row{font-size:12px}
+.season-row strong{font-size:12px}
+.season-row>span{font-size:12px}
+.table-header span{font-size:9px}
+.contribution b{font-size:12px}
+.data-disclaimer{font-size:10px;line-height:1.5}
+.squad-mini-head{font-size:10px}
+.squad-mini-body strong{font-size:31px}
+.squad-mini-body span{font-size:11px}
+.squad-mini-foot{font-size:9px}
+.activity-row{font-size:12px}
+.activity-time{font-size:10px}
+.live-label{font-size:9px}
+.host-chip{font-size:9px}
+.settle-card p{font-size:12px}
+.settle-disclaimer{font-size:9px!important}
+.settle-rule{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-top:1px solid #354033}
+.rule-number{display:grid;place-items:center;flex:0 0 25px;height:25px;border:1px solid #465540;border-radius:4px;color:var(--green);font:10px var(--mono)}
+.settle-rule>span:last-child{display:flex;flex-direction:column;gap:4px}
+.settle-rule b{font-size:12px;color:#e5ecde}
+.settle-rule small{font-size:10px;line-height:1.5;color:#8f9d89}
+@media(max-width:760px){
+ .subhead{font-size:13px}
+ .team-identity strong{font-size:11px}
+ .team-identity small{font-size:9px}
+ .team-budget strong{font-size:16px}
+ .team-bottom{font-size:9px}
+ .player-club{font-size:9px}
+ .player-details{font-size:8px}
+ .timer-box span,.highest-bid>span{font-size:8px}
+ .timer-box strong{font-size:23px}
+ .highest-bid strong{font-size:26px}
+ .console-title strong{font-size:21px}
+ .available{font-size:9px}
+ .quick-bids button{font-size:12px}
+ .stats-head h3,.bottom-head h3,.settle-card h3{font-size:25px}
+ .season-row{font-size:10px}
+ .season-row strong,.season-row>span{font-size:10px}
+ .table-header span{font-size:7px}
+ .activity-row{font-size:11px}
+ .settle-card p{font-size:11px}
+}
