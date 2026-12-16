@@ -34,7 +34,9 @@ export default function AuctionRoom(){
  const [players,setPlayers]=useState<Player[]>(DEMO_PLAYERS);
  const [queue,setQueue]=useState<string[]>(DEMO_PLAYERS.map(p=>p.id));
  const [playerIndex,setPlayerIndex]=useState(0);
- const [seconds,setSeconds]=useState(30);\n const [joinedTeams,setJoinedTeams]=useState<number[]>([0]);\n const [lobbySeconds,setLobbySeconds]=useState(120);
+ const [seconds,setSeconds]=useState(30);
+ const [joinedTeams,setJoinedTeams]=useState<number[]>([0]);
+ const [lobbySeconds,setLobbySeconds]=useState(120);
  const [currentBid,setCurrentBid]=useState(0);
  const [leader,setLeader]=useState(-1);
  const myTeam=0;
@@ -57,12 +59,15 @@ export default function AuctionRoom(){
  const goalkeepers=currentTeam.squad.filter(p=>p.position==="Goalkeeper").length;
  const squadFull=currentTeam.squad.length>=config.squadSize;
  const goalkeeperSlotsNeeded=Math.max(0,2-goalkeepers);
- const mustBuyGoalkeeper=player?.position!=="Goalkeeper" && currentTeam.squad.length>=config.squadSize-goalkeeperSlotsNeeded;\n const lobbyReady=joinedTeams.length>=config.managerCount;
+ const mustBuyGoalkeeper=player?.position!=="Goalkeeper" && currentTeam.squad.length>=config.squadSize-goalkeeperSlotsNeeded;
+ const lobbyReady=joinedTeams.length>=config.managerCount;
  const soldCount=soldIds.length;
  const unsoldCount=unsoldIds.length;
  const rosterPlayers=useMemo(()=>currentTeam.squad,[currentTeam.squad]);
 
- useEffect(()=>{if(!lobbyReady||running||complete)return;const timer=window.setInterval(()=>setLobbySeconds(s=>Math.max(0,s-1)),1000);return()=>window.clearInterval(timer)},[lobbyReady,running,complete]);\n useEffect(()=>{if(!lobbyReady||running||complete||lobbySeconds!==0)return;setRunning(true);setSeconds(config.duration);log("All required managers joined · auction started automatically","info");setToast("Lobby countdown complete. Auction is live.");},[lobbyReady,running,complete,lobbySeconds,config.duration]);\n useEffect(()=>{if(!lobbyReady&&!running)setLobbySeconds(120)},[lobbyReady,running]);
+ useEffect(()=>{if(!lobbyReady||running||complete)return;const timer=window.setInterval(()=>setLobbySeconds(s=>Math.max(0,s-1)),1000);return()=>window.clearInterval(timer)},[lobbyReady,running,complete]);
+ useEffect(()=>{if(!lobbyReady||running||complete||lobbySeconds!==0)return;setRunning(true);setSeconds(config.duration);log("All required managers joined · auction started automatically","info");setToast("Lobby countdown complete. Auction is live.");},[lobbyReady,running,complete,lobbySeconds,config.duration]);
+ useEffect(()=>{if(!lobbyReady&&!running)setLobbySeconds(120)},[lobbyReady,running]);
  useEffect(()=>{if(!running||complete||seconds!==0)return;const timeout=window.setTimeout(()=>settleLot(),200);return()=>window.clearTimeout(timeout)},[seconds,running,complete,leader,currentBid,playerIndex]);
  useEffect(()=>{if(!toast)return;const id=window.setTimeout(()=>setToast(""),2800);return()=>window.clearTimeout(id)},[toast]);
  function log(text:string,type:Activity["type"]="info"){setActivity(prev=>[{time:timeNow(),text,type},...prev].slice(0,8))}
