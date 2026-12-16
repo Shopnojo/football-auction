@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Touchline — Football Auction",
-  description: "A private football auction room prototype.",
+  title: "DraftLedger — Football Auction",
+  description: "A private football auction room with squad and purse controls.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
