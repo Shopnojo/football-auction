@@ -20,7 +20,8 @@ Visit http://localhost:3000.
 - Configurable manager count (2–8), simulated team joining, automatic two-minute lobby countdown and local timer settlement
 - Opening price, age, current league and average rating shown on the player card
 - Local demo player queue with an add-player form
-- Bid controls are displayed only on the local participant’s team card; no controls for other teams\n- Bid validation against remaining purse, squad capacity, starting price and required goalkeeper slots
+- Bid controls are displayed only on the local participant’s team card; no controls for other teams
+- Bid validation against remaining purse, squad capacity, starting price and required goalkeeper slots
 - Winning players added to the selected team's squad; team spend and available purse update
 - Latest activity feed, squad summary, goalkeeper count and roster
 - Responsive desktop and mobile layouts
