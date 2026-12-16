@@ -48,11 +48,12 @@ export default function AuctionRoom() {
   {time:"19:41:51",text:"Opening bid received",type:"info"}
  ]);
  const [toast,setToast]=useState("");
- const player=players[playerIndex%players.length];
+ const auctionComplete=playerIndex>=players.length;
+ const player=players[Math.min(playerIndex,players.length-1)];
  const remaining=teams[myTeam].budget-teams[myTeam].spent;
  const totalGoals=useMemo(()=>player.seasons.reduce((sum,s)=>sum+s.goals,0),[player]);
- useEffect(()=>{const timer=window.setInterval(()=>setSeconds(s=>s>0?s-1:0),1000);return()=>window.clearInterval(timer)},[]);
- useEffect(()=>{if(seconds!==0)return;const timeout=window.setTimeout(()=>advanceLot(leader>=0),250);return()=>window.clearTimeout(timeout);},[seconds,leader,playerIndex]);
+ useEffect(()=>{if(auctionComplete)return;const timer=window.setInterval(()=>setSeconds(s=>s>0?s-1:0),1000);return()=>window.clearInterval(timer)},[auctionComplete]);
+ useEffect(()=>{if(auctionComplete||seconds!==0)return;const timeout=window.setTimeout(()=>advanceLot(leader>=0),250);return()=>window.clearTimeout(timeout);},[seconds,leader,playerIndex,auctionComplete]);
  function placeBid(amount:number) {
   if(leader===myTeam){setToast("You already hold the highest bid.");return}
   if(amount<=currentBid){setToast(`Bid must exceed ${money(currentBid)}.`);return}
@@ -63,6 +64,7 @@ export default function AuctionRoom() {
   setSeconds(30);setCustomBid(String(amount+1));setToast(`You're leading at ${money(amount)}.`);
  }
  function advanceLot(sold:boolean) {
+  if(playerIndex>=players.length)return;
   if(sold&&leader<0){setToast("No bids yet — pass the lot instead.");return}
   if(sold) {
    setTeams(prev=>prev.map((team,i)=>i===leader?{...team,spent:team.spent+currentBid,squad:team.squad+1,bid:false}:{...team,bid:false}));
@@ -81,6 +83,7 @@ export default function AuctionRoom() {
    <div className="auction-layout">
     <aside className="team-column"><div className="section-kicker"><span>01</span> THE TABLE <b>04 TEAMS</b></div>{teams.slice(0,4).map((team,i)=><TeamCard key={team.name} team={team} index={i} leader={leader} active={i===myTeam} onClick={()=>setMyTeam(i)}/>)}<div className="side-note"><Users size={15}/><span>4 more managers<br/><b>across the table</b></span><ChevronDown size={14}/></div></aside>
     <section className="lot-column">
+     {auctionComplete ? <div className="auction-complete"><span className="eyebrow">AUCTION COMPLETE</span><div className="complete-mark">✓</div><h2>That’s a wrap<span>.</span></h2><p>Every demo player has been through the room. This sample auction has ended.</p><div className="complete-summary"><div><span>PLAYERS PROCESSED</span><strong>{players.length}</strong></div><div><span>PLAYERS SOLD</span><strong>{activity.filter(a=>a.type==="sold").length}</strong></div><div><span>ROOM PARTICIPANTS</span><strong>{teams.length}</strong></div></div><button className="restart-auction" onClick={()=>{setPlayerIndex(0);setSeconds(30);setCurrentBid(0);setLeader(-1);setCustomBid("1");setActivity([]);setToast("Demo auction restarted.");}}>RESTART DEMO AUCTION <ArrowUpRight size={15}/></button><small className="complete-note">Demo only · Restart resets the lot flow, not the initial sample team balances.</small></div> : <>
      <div className="lot-topline"><div className="lot-label"><span className="lot-number">LOT {String(playerIndex+1).padStart(2,"0")}</span><span className="pill-live"><Radio size={12}/> ON THE BLOCK</span></div><button className="more-button" onClick={()=>setToast("Room rules are a demo placeholder.")}>ROOM RULES <ChevronRight size={13}/></button></div>
      <div className="player-hero" style={{"--player-color":player.color} as React.CSSProperties}><div className="hero-image" style={{backgroundImage:`linear-gradient(90deg,rgba(16,22,18,.08),rgba(16,22,18,.02)),url(${player.image})`}}/><div className="hero-shade"/><div className="hero-top"><span className="position-chip">{player.position}</span><span className="player-number">{player.number}</span></div><div className="player-copy"><span className="player-club">{player.club.toUpperCase()} <i/> {player.nation.toUpperCase()}</span><h2>{player.first}<br/><b>{player.last}</b></h2><div className="player-details"><span>AGE <b>{player.age}</b></span><i/><span>ROLE <b>{player.position==="MIDFIELDER"?"CM / AM":player.position==="STRIKER"?"ST":"RW"}</b></span><i/><span>EST. VALUE <b>{money(player.value)}</b></span></div></div><div className="hero-watermark">TL</div><div className="hero-foot"><span><Sparkles size={13}/> SCOUTING REPORT</span><span>01 / 05 <ChevronRight size={14}/></span></div></div>
      <div className="bid-strip"><div className="timer-box"><div className="timer-ring" style={{"--progress":`${seconds/30*100}%`} as React.CSSProperties}><Clock3 size={18}/></div><div><span>TIME REMAINING</span><strong>00:{String(seconds).padStart(2,"0")}</strong></div></div><div className="highest-bid"><span>{leader===-1?"NO BIDS YET":"CURRENT HIGHEST BID"}</span><strong>{money(currentBid)}</strong><small>{leader===-1?"Be first to open the bidding":`by ${teams[leader].name}`}</small></div><div className="leading-tag">{leader===myTeam&&leader!==-1?<><Crown size={14}/> YOU’RE LEADING</>:<><ArrowUpRight size={14}/> LIVE BIDDING</>}</div></div>
