@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowUpRight, Clock3, Crown, Gavel, Moon, Plus, Radio, RotateCcw, Settings2, ShieldCheck, Sun, Users, Wallet, X } from "lucide-react";
+import { ArrowUpRight, Clock3, Moon, Plus, RotateCcw, Settings2, ShieldCheck, Sun, Wallet, X } from "lucide-react";
 
 type Player = { id: string; name: string; age: number; club: string; league: string; position: string; rating: number; startPrice: number; image?: string };
 type Team = { name: string; manager: string; initials: string; color: string; budget: number; spent: number; squad: Player[]; };
 type Activity = { time: string; text: string; type: "bid" | "sold" | "info" };
 type Config = { purse: number; squadSize: number; duration: number; increment: number; managerCount: number };
 const DEMO_PLAYERS: Player[] = [
- {id:"p1",name:"M. Oyarzabal",age:28,club:"Real Sociedad",league:"La Liga",position:"Forward",rating:7.2,startPrice:5,image:"https://commons.wikimedia.org/wiki/Special:FilePath/Mikel_Oyarzabal_2020.jpg"},
+ {id:"p1",name:"M. Oyarzabal",age:28,club:"Real Sociedad",league:"La Liga",position:"Forward",rating:7.2,startPrice:5,image:"https://commons.wikimedia.org/wiki/Special:FilePath/Mikel_Oyarzabal.jpg"},
  {id:"p2",name:"Jude Bellingham",age:23,club:"Real Madrid",league:"La Liga",position:"Midfielder",rating:7.5,startPrice:8,image:"https://commons.wikimedia.org/wiki/Special:FilePath/Jude_Bellingham_2023.jpg"},
  {id:"p3",name:"Bukayo Saka",age:25,club:"Arsenal",league:"Premier League",position:"Forward",rating:7.6,startPrice:9,image:"https://commons.wikimedia.org/wiki/Special:FilePath/Bukayo_Saka.jpg"},
  {id:"p4",name:"Victor Osimhen",age:27,club:"Galatasaray",league:"Süper Lig",position:"Forward",rating:7.4,startPrice:7,image:"https://commons.wikimedia.org/wiki/Special:FilePath/Victor_Osimhen,_2023.png"},
@@ -37,7 +37,7 @@ export default function AuctionRoom(){
  const [seconds,setSeconds]=useState(30);\n const [joinedTeams,setJoinedTeams]=useState<number[]>([0]);\n const [lobbySeconds,setLobbySeconds]=useState(120);
  const [currentBid,setCurrentBid]=useState(0);
  const [leader,setLeader]=useState(-1);
- const [myTeam,setMyTeam]=useState(0);
+ const myTeam=0;
  const [running,setRunning]=useState(false);
  const [dark,setDark]=useState(false);
  const [settingsOpen,setSettingsOpen]=useState(false);
@@ -114,7 +114,7 @@ export default function AuctionRoom(){
     <aside className="team-side team-side-left">{teamCards([0,1,2,3])}</aside>
     <section className="lot-card">
      {!running&&!complete?<div className="lobby-wait"><span className="eyebrow"><i className="live-dot"/> ROOM LOBBY</span><h2>{lobbyReady?"Everyone is here.":"Waiting for managers to join."}</h2><p>{lobbyReady?"The auction begins automatically when the two-minute countdown ends.":"Managers can join from their team cards. The two-minute countdown begins when the required number has joined."}</p><div className="lobby-countdown"><span>{lobbyReady?"AUCTION STARTS IN":"MANAGERS JOINED"}</span><strong>{lobbyReady?`${String(Math.floor(lobbySeconds/60)).padStart(2,"0")}:${String(lobbySeconds%60).padStart(2,"0")}`:`${joinedTeams.length} / ${config.managerCount}`}</strong><div className="timer-track"><i style={{width:`${lobbyReady?(120-lobbySeconds)/120*100:joinedTeams.length/config.managerCount*100}%`}}/></div></div><div className="lobby-team-status">{teams.map((t,i)=><span key={t.name} className={joinedTeams.includes(i)?"joined":""}>{joinedTeams.includes(i)?"●":"○"} {t.name}</span>)}</div></div>:complete?<div className="auction-complete"><span className="eyebrow">AUCTION COMPLETE</span><div className="complete-mark">✓</div><h2>That's a wrap<span>.</span></h2><p>The current player queue has been processed. Reset to run another demo auction.</p><div className="complete-summary"><div><span>PLAYERS PROCESSED</span><strong>{activeIds.length}</strong></div><div><span>PLAYERS SOLD</span><strong>{soldCount}</strong></div><div><span>UNSOLD</span><strong>{unsoldCount}</strong></div></div><button className="primary-button" onClick={restartAuction}><RotateCcw size={14}/> RESET AUCTION</button></div>:player?<><div className="lot-topline"><span className="lot-label">LOT {String(playerIndex+1).padStart(2,"0")} <i/> {player.position.toUpperCase()}</span><span className="clock-label"><Clock3 size={14}/> {running?"CLOCK":"READY"} <strong>00:{String(seconds).padStart(2,"0")}</strong></span></div>
-      <div className="player-stage"><div className="player-photo">{player.image?<img src={player.image} alt={player.name} onError={e=>{(e.currentTarget as HTMLImageElement).style.display="none"}}/>:<span className="player-placeholder">{player.name.split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}</span>}</div><div className="player-main"><span className="player-club">{player.club.toUpperCase()}</span><h2>{player.name}</h2><div className="player-facts"><span>AGE <b>{player.age}</b></span><i/><span>LEAGUE <b>{player.league}</b></span><i/><span>RATING <b>{player.rating.toFixed(1)}</b></span></div><span className="opening-price">STARTING PRICE <b>{money(player.startPrice)}</b></span></div></div>
+      <div className="player-stage"><div className="player-photo">{player.image?<img src={player.image} alt={player.name} onError={e=>{const img=e.currentTarget as HTMLImageElement;img.style.display="none";if(img.parentElement)img.parentElement.textContent=player.name.split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}}/>:<span className="player-placeholder">{player.name.split(" ").map(n=>n[0]).join("").slice(0,2).toUpperCase()}</span>}</div><div className="player-main"><span className="player-club">{player.club.toUpperCase()}</span><h2>{player.name}</h2><div className="player-facts"><span>AGE <b>{player.age}</b></span><i/><span>LEAGUE <b>{player.league}</b></span><i/><span>RATING <b>{player.rating.toFixed(1)}</b></span></div><span className="opening-price">STARTING PRICE <b>{money(player.startPrice)}</b></span></div></div>
       <div className="bid-status"><div><span>{leader<0?"OPENING BID":"CURRENT HIGH BID"}</span><strong>{money(currentBid||player.startPrice)}</strong><small>{leader<0?"No bids received yet":`Leading: ${teams[leader].name}`}</small></div><div className="timer-display"><span>{running?"TIME LEFT":"AUCTION READY"}</span><strong>00:{String(seconds).padStart(2,"0")}</strong><div className="timer-track"><i style={{width:`${seconds/config.duration*100}%`}}/></div></div></div>
 
      </>:null}
