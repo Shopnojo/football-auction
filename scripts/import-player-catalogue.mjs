@@ -74,11 +74,20 @@ async function fetchPage(apiKey, leagueId, season, page) {
     try { data = JSON.parse(await response.text()); }
     catch { throw new Error("HTTP " + response.status + ": API returned non-JSON response."); }
 
-    const errors = data.errors || {};
+    // API-Football error payloads can vary in shape (object, array, or string).
+    // Normalize them before checking rate limits or reporting an API failure.
+    const errors = data.errors ?? {};
+    const errorMessages = Array.isArray(errors)
+      ? errors.map((value) => String(value))
+      : typeof errors === "string"
+        ? [errors]
+        : errors && typeof errors === "object"
+          ? Object.entries(errors).map(([key, value]) => key + ": " + String(value))
+          : errors ? [String(errors)] : [];
     const rateLimited = response.status === 429
-      || Object.values(errors).some((value) => String(value).toLowerCase().includes("too many requests"));
+      || errorMessages.some((value) => value.toLowerCase().includes("too many requests"));
     if (rateLimited) {
-      if (attempt === MAX_RETRIES) throw new Error("Rate limit persisted after retries: " + JSON.stringify(errors));
+      if (attempt === MAX_RETRIES) throw new Error("Rate limit persisted after retries: " + errorMessages.join("; "));
       const retryAfter = Number(response.headers.get("retry-after"));
       const delay = Number.isFinite(retryAfter) && retryAfter > 0
         ? retryAfter * 1000
@@ -87,8 +96,8 @@ async function fetchPage(apiKey, leagueId, season, page) {
       await sleep(delay);
       continue;
     }
-    if (!response.ok || Object.keys(errors).length) {
-      throw new Error("HTTP " + response.status + ": " + JSON.stringify(errors));
+    if (!response.ok || errorMessages.length) {
+      throw new Error("HTTP " + response.status + ": " + (errorMessages.join("; ") || "request failed"));
     }
     if (!Array.isArray(data.response) || !data.paging) {
       throw new Error("Unexpected API response shape for league " + leagueId + ", season " + season + ", page " + page + ".");
