@@ -22,6 +22,16 @@ After confirming the behavior, run without the cap to continue importing all sel
 npm run import:players
 ```
 
+## Audit staged files
+
+After an import has generated both files, run:
+
+```bash
+npm run audit:players
+```
+
+The audit checks profile IDs, references, selected leagues/seasons, rating ranges, non-negative competition metrics, and league-season coverage. It reports warnings separately from errors. Missing league-season data or structural errors cause a non-zero exit status. Review warnings before any database import.
+
 ## Local outputs
 
 - `.cache/player-import/output/players.ndjson` — deduplicated profile records keyed by API-Football player ID
