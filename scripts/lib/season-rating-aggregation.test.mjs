@@ -43,3 +43,11 @@ test("weighted strategy excludes records without positive weights when some weig
   ], "appearances_weighted");
   assert.equal(result, 7);
 });
+
+test("does not treat undefined or empty ratings as zero", () => {
+  assert.equal(aggregateSeasonRating([
+    { rating: undefined },
+    { rating: "" },
+    { rating: 6 },
+  ], "arithmetic_mean"), 6);
+});
