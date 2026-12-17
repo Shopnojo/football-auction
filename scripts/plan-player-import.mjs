@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { competitionRecordKey } from "./lib/competition-record-key.mjs";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -56,9 +57,7 @@ async function main() {
     // This mirrors the database's intended natural key where a team ID exists.
     // Null team IDs are reported separately because PostgreSQL UNIQUE permits
     // multiple NULL values and cannot alone prevent duplicate imports.
-    const key = record.providerTeamId !== null && record.providerTeamId !== undefined
-      ? [record.providerPlayerId, record.seasonYear, record.providerLeagueId, record.providerTeamId].join(":")
-      : [record.providerPlayerId, record.seasonYear, record.providerLeagueId, "no-team", record.teamName ?? "no-name", record.rating ?? "no-rating", record.positionDetail ?? "no-position"].join(":");
+    const key = competitionRecordKey(record);
     if (recordKeys.has(key)) warnings.push("Repeated staged record identity at competition row " + row + ": " + key);
     recordKeys.add(key);
   }
