@@ -67,3 +67,12 @@ The dry-run plan follows the **live Supabase schema**, not just the staging-file
 - `provider_payload` and `raw_stats` exist in the database but are not yet populated by the normalizer/planner. They must not be treated as imported raw payloads.
 - The current unique constraint on competition stats includes nullable `provider_team_id`. PostgreSQL unique constraints allow multiple rows when that value is NULL, so repeatable imports must explicitly resolve/deduplicate missing-team rows or add a deliberate database identity strategy before upserting them.
 - Do not write annual rows to `player_season_ratings` until the aggregation policy is approved.
+
+
+## Auction bid idempotency fix
+
+Migration `draftledger_fix_bid_request_idempotency` is applied to the DraftLedger Supabase project and committed under `supabase/migrations/20261217080000_draftledger_fix_bid_request_idempotency.sql`.
+
+The bid RPC now checks an existing request ID for the authenticated room membership before rejecting a retry based on the lot's current state. Reusing that request ID for a different lot or amount raises an error. Verification confirmed the live function contains the fix, the migration is recorded, anonymous-role EXECUTE is revoked, and authenticated-role EXECUTE remains granted.
+
+This is a schema/function verification, not an authenticated end-to-end test: we still need integration coverage for retry-after-success, request-ID mismatch, and concurrent bids. Supabase security advisors continue to flag the intentional authenticated SECURITY DEFINER RPC and RLS policies accessible to anonymous Auth users; review those separately before launch.
