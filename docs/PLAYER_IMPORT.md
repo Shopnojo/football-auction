@@ -57,3 +57,13 @@ npm run plan:player-import
 This creates `.cache/player-import/output/database-import-plan.json` and reports the expected row counts and destination columns for `football_players` and `player_competition_stats`. It performs no database writes. It exits non-zero if it finds validation errors or warnings, so review the output rather than treating a generated report as approval to import.
 
 Annual `player_season_ratings` rows are intentionally blocked until the project approves how multiple competition/team records become one annual rating. Records with missing team IDs and missing ratings are counted explicitly; missing ratings must remain null, not zero.
+
+## Database mapping notes
+
+The dry-run plan follows the **live Supabase schema**, not just the staging-file names:
+
+- `football_players.api_provider` defaults to `api-football`; the staging profile key is `providerPlayerId`.
+- `player_competition_stats.minutes` maps to the database column `minutes_played`.
+- `provider_payload` and `raw_stats` exist in the database but are not yet populated by the normalizer/planner. They must not be treated as imported raw payloads.
+- The current unique constraint on competition stats includes nullable `provider_team_id`. PostgreSQL unique constraints allow multiple rows when that value is NULL, so repeatable imports must explicitly resolve/deduplicate missing-team rows or add a deliberate database identity strategy before upserting them.
+- Do not write annual rows to `player_season_ratings` until the aggregation policy is approved.
