@@ -45,3 +45,15 @@ Raw API page responses and checkpoints are stored under `.cache/player-import/`.
 - It does not aggregate annual ratings; the project has not approved an aggregation policy yet.
 - It does not write to Supabase. Review the staged data and decide on a secure server-side import path before database writes.
 - Run a small capped import first. Actual response counts, page totals, quota consumption, and data quality must be checked locally; coverage flags alone do not prove every expected record is available.
+
+## Database import dry run
+
+After the staged-data audit passes, inspect the database mapping without connecting to Supabase:
+
+```bash
+npm run plan:player-import
+```
+
+This creates `.cache/player-import/output/database-import-plan.json` and reports the expected row counts and destination columns for `football_players` and `player_competition_stats`. It performs no database writes. It exits non-zero if it finds validation errors or warnings, so review the output rather than treating a generated report as approval to import.
+
+Annual `player_season_ratings` rows are intentionally blocked until the project approves how multiple competition/team records become one annual rating. Records with missing team IDs and missing ratings are counted explicitly; missing ratings must remain null, not zero.
