@@ -116,9 +116,22 @@ async function rebuildNormalizedOutputs() {
           const normalized = normalizePlayerItem(item, season);
           if (!normalized.ok) continue;
           const id = normalized.player.providerPlayerId;
-          if (!profiles.has(id)) profiles.set(id, normalized.player);
+          if (!profiles.has(id)) {
+            profiles.set(id, normalized.player);
+          } else {
+            // Prefer later non-null profile fields when an earlier competition record lacks them.
+            const existing = profiles.get(id);
+            for (const [field, value] of Object.entries(normalized.player)) {
+              if ((existing[field] === null || existing[field] === undefined || existing[field] === "")
+                && value !== null && value !== undefined && value !== "") existing[field] = value;
+            }
+          }
           for (const record of normalized.seasonRecords) {
-            const key = [record.providerPlayerId, record.seasonYear, record.providerLeagueId, record.providerTeamId ?? "null"].join(":");
+            // A missing team ID is not a safe deduplication key; preserve the record
+            // using its other available identifiers instead of silently overwriting it.
+            const key = record.providerTeamId !== null
+              ? [record.providerPlayerId, record.seasonYear, record.providerLeagueId, record.providerTeamId].join(":")
+              : [record.providerPlayerId, record.seasonYear, record.providerLeagueId, "no-team", record.teamName ?? "no-name", record.rating ?? "no-rating", record.positionDetail ?? "no-position"].join(":");
             records.set(key, record);
           }
         }
