@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { normalizePlayerItem, TARGET_LEAGUES } from "./lib/player-normalizer.mjs";
+import { competitionRecordKey } from "./lib/competition-record-key.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ENV_PATH = path.join(ROOT, ".env.local");
@@ -138,9 +139,7 @@ async function rebuildNormalizedOutputs() {
           for (const record of normalized.seasonRecords) {
             // A missing team ID is not a safe deduplication key; preserve the record
             // using its other available identifiers instead of silently overwriting it.
-            const key = record.providerTeamId !== null
-              ? [record.providerPlayerId, record.seasonYear, record.providerLeagueId, record.providerTeamId].join(":")
-              : [record.providerPlayerId, record.seasonYear, record.providerLeagueId, "no-team", record.teamName ?? "no-name", record.rating ?? "no-rating", record.positionDetail ?? "no-position"].join(":");
+            const key = competitionRecordKey(record);
             records.set(key, record);
           }
         }
