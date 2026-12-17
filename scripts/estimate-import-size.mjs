@@ -35,6 +35,13 @@ async function saveCache(rows) {
   await writeFile(fileURLToPath(cachePath), JSON.stringify({ updatedAt: new Date().toISOString(), rows }, null, 2));
 }
 
+function combinationKey(row) { return String(row.leagueId) + ":" + String(row.season); }
+function orderedRows(rowsByKey) {
+  return leagues.flatMap((league) => seasons
+    .map((season) => rowsByKey.get(league.id + ":" + season))
+    .filter(Boolean));
+}
+
 async function getPagination(leagueId, season) {
   const url = new URL("https://v3.football.api-sports.io/players");
   url.searchParams.set("league", String(leagueId));
@@ -70,29 +77,32 @@ async function getPagination(leagueId, season) {
 
 async function main() {
   const cachedRows = await readCache();
-  const rows = [];
+  // Preserve successful checkpoints from every combination, even if a rerun is interrupted.
+  const rowsByKey = new Map(cachedRows.map((row) => [combinationKey(row), row]));
   console.log("Estimating player-data import size. Successful combinations are cached; failed checks are retried.");
   for (const league of leagues) {
     for (const season of seasons) {
-      const cached = cachedRows.find((r) => r.leagueId === league.id && r.season === season && r.status === "OK");
-      if (cached) { rows.push(cached); console.log(league.name + " " + season + ": cached (" + cached.totalPages + " pages)"); continue; }
+      const key = league.id + ":" + season;
+      const cached = rowsByKey.get(key);
+      if (cached?.status === "OK") { console.log(league.name + " " + season + ": cached (" + cached.totalPages + " pages)"); continue; }
       try {
         const result = await getPagination(league.id, season);
         const row = { leagueId: league.id, league: league.name, season, ...result, status: "OK" };
-        rows.push(row);
+        rowsByKey.set(key, row);
         console.log(league.name + " " + season + ": " + result.totalPages + " pages; " + result.resultsOnFirstPage + " records on page 1.");
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        rows.push({ leagueId: league.id, league: league.name, season, status: "FAILED", error: message });
+        rowsByKey.set(key, { leagueId: league.id, league: league.name, season, status: "FAILED", error: message });
         console.error(league.name + " " + season + ": FAILED — " + message);
       }
-      await saveCache(rows);
-      if (rows.length < leagues.length * seasons.length) await sleep(REQUEST_GAP_MS);
+      await saveCache(orderedRows(rowsByKey));
+      if (league.id !== leagues.at(-1).id || season !== seasons.at(-1)) await sleep(REQUEST_GAP_MS);
     }
   }
+  const rows = orderedRows(rowsByKey);
   await saveCache(rows);
   const good = rows.filter((r) => r.status === "OK");
-  const failed = rows.length - good.length;
+  const failed = rows.filter((r) => r.status !== "OK").length;
   const pages = good.reduce((sum, r) => sum + r.totalPages, 0);
   const firstPage = good.reduce((sum, r) => sum + r.resultsOnFirstPage, 0);
   console.log("\n========== ESTIMATE ==========");
