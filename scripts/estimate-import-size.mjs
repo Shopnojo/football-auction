@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const envPath = new URL("../.env.local", import.meta.url);
 const cachePath = new URL("../.cache/import-estimate.json", import.meta.url);
@@ -30,8 +31,8 @@ async function readCache() {
   } catch { return []; }
 }
 async function saveCache(rows) {
-  await mkdir(dirname(cachePath.pathname), { recursive: true });
-  await writeFile(cachePath, JSON.stringify({ updatedAt: new Date().toISOString(), rows }, null, 2));
+  await mkdir(dirname(fileURLToPath(cachePath)), { recursive: true });
+  await writeFile(fileURLToPath(cachePath), JSON.stringify({ updatedAt: new Date().toISOString(), rows }, null, 2));
 }
 
 async function getPagination(leagueId, season) {
