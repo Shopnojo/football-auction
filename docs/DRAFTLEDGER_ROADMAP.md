@@ -7,6 +7,8 @@ This checklist is the shared project tracker. GitHub `main` is the source of tru
 - [x] Check coverage flags for the 10 selected leagues in seasons 2022, 2023 and 2024
 - [x] Push local dependency and API-test changes to GitHub
 - [x] Add error details and rate-limit-aware retry/pacing to the pagination estimator
+- [x] Cache successful estimate checks and retry only failed combinations
+- [x] Ignore the local estimator cache in Git
 - [ ] Verify estimator end-to-end locally after pulling
 - [ ] Run `npm audit` and `npm run build` on the current checkout
 - [ ] Confirm `.env.local` is ignored by Git
