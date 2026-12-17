@@ -31,7 +31,8 @@ This checklist is the shared project tracker. GitHub `main` is the source of tru
 - [x] Compare import-plan column mapping against the live Supabase schema
 - [ ] Design repeatable upserts for competition records with missing team IDs
 - [x] Fix bid RPC idempotency ordering and reject request-ID reuse with a different lot/amount
-- [ ] Add authenticated integration tests for bid retries, mismatched request IDs, and concurrent bids
+- [x] Document authenticated bid RPC integration scenarios and state assertions (`docs/AUCTION_BID_TEST_PLAN.md`)
+- [ ] Implement and run authenticated integration tests for bid retries, mismatched request IDs, and concurrent bids
 - [ ] Run a capped import and audit its actual output locally
 - [ ] Check import counts and data quality
 
@@ -63,11 +64,11 @@ The API coverage check marked all 30 league-season combinations (10 leagues × 2
 - [x] Create initial room, participant and membership tables
 - [x] Create player catalogue, lots, bids and sales tables
 - [x] Create initial atomic bid RPC
-- [ ] Fix/check bid-request idempotency
+- [x] Fix/check bid-request idempotency (migration applied and grants verified; integration tests remain)
 - [ ] Implement timer expiry and atomic sale settlement
 - [ ] Enforce squad limits, goalkeeper minimum and purse constraints
 - [ ] Handle unsold lots, pauses and reconnects
-- [ ] Test concurrent bids and duplicate settlement
+- [ ] Test concurrent bids and duplicate settlement (bid RPC scenarios documented; runtime tests pending)
 
 ## Phase 5 — Frontend integration
 - [ ] Inspect and consolidate current UI
