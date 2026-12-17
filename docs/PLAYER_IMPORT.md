@@ -76,3 +76,8 @@ Migration `draftledger_fix_bid_request_idempotency` is applied to the DraftLedge
 The bid RPC now checks an existing request ID for the authenticated room membership before rejecting a retry based on the lot's current state. Reusing that request ID for a different lot or amount raises an error. Verification confirmed the live function contains the fix, the migration is recorded, anonymous-role EXECUTE is revoked, and authenticated-role EXECUTE remains granted.
 
 This is a schema/function verification, not an authenticated end-to-end test: we still need integration coverage for retry-after-success, request-ID mismatch, and concurrent bids. Supabase security advisors continue to flag the intentional authenticated SECURITY DEFINER RPC and RLS policies accessible to anonymous Auth users; review those separately before launch.
+
+
+### Competition record identity and missing team IDs
+
+The importer, staged-data audit, and database import planner share `scripts/lib/competition-record-key.mjs` so they use the same staged identity. Records with a provider team ID use player + season + league + team ID. When the team ID is missing, the helper fingerprints all available normalized team/metric fields to reduce accidental collisions. This is explicitly best-effort: two genuinely distinct upstream records that are identical in every available field cannot be distinguished without a stable provider identifier. The helper has Node test coverage, but the suite still needs to be run locally.
