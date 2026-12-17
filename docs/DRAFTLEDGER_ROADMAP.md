@@ -28,6 +28,8 @@ This checklist is the shared project tracker. GitHub `main` is the source of tru
 - [x] Add a staged-data audit for IDs, rating ranges, competition metrics and league-season coverage
 - [x] Harden API error-payload parsing and align audit deduplication checks with the importer
 - [x] Add a database import-plan dry run (mapping/validation only; no Supabase writes)
+- [x] Compare import-plan column mapping against the live Supabase schema
+- [ ] Design repeatable upserts for competition records with missing team IDs
 - [ ] Run a capped import and audit its actual output locally
 - [ ] Check import counts and data quality
 
