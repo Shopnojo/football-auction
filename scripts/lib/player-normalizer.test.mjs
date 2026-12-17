@@ -10,7 +10,7 @@ test("keeps only selected domestic league records for the requested season", () 
       height: "180 cm", weight: "75 kg", photo: "https://example.test/player.png",
     },
     statistics: [
-      { league: { id: 39, name: "Premier League", season: 2024 }, team: { id: 1, name: "Club A" }, games: { position: "Attacker", rating: "7.45" } },
+      { league: { id: 39, name: "Premier League", season: 2024 }, team: { id: 1, name: "Club A" }, games: { position: "Attacker", rating: "7.45", appearences: 27, minutes: 2100 }, goals: { total: 12, assists: 4 } },
       { league: { id: 2, name: "Cup", season: 2024 }, team: { id: 1, name: "Club A" }, games: { position: "Attacker", rating: "8.10" } },
       { league: { id: 39, name: "Premier League", season: 2023 }, team: { id: 1, name: "Club A" }, games: { position: "Attacker", rating: "7.20" } },
     ],
@@ -23,6 +23,10 @@ test("keeps only selected domestic league records for the requested season", () 
   assert.equal(result.seasonRecords[0].providerLeagueId, 39);
   assert.equal(result.seasonRecords[0].rating, 7.45);
   assert.equal(result.seasonRecords[0].leagueStrength, 90.8);
+  assert.equal(result.seasonRecords[0].appearances, 27);
+  assert.equal(result.seasonRecords[0].minutes, 2100);
+  assert.equal(result.seasonRecords[0].goals, 12);
+  assert.equal(result.seasonRecords[0].assists, 4);
 });
 
 test("preserves missing or invalid ratings as null instead of zero", () => {
@@ -39,11 +43,13 @@ test("preserves missing or invalid ratings as null instead of zero", () => {
   assert.equal(result.player.position, "DEF");
 });
 
-test("rejects records without a valid player id", () => {
-  assert.deepEqual(normalizePlayerItem({ player: {}, statistics: [] }, 2024), {
-    ok: false,
-    reason: "missing_player_id",
-  });
+test("rejects records without a valid positive player id", () => {
+  for (const id of [undefined, null, "", 0, -1, "not-a-number"]) {
+    assert.deepEqual(normalizePlayerItem({ player: { id }, statistics: [] }, 2024), {
+      ok: false,
+      reason: "missing_player_id",
+    });
+  }
 });
 
 test("does not aggregate multiple eligible records into a single annual rating", () => {
