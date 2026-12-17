@@ -17,6 +17,7 @@ This checklist is the shared project tracker. GitHub `main` is the source of tru
 - [x] Select the 10 leagues and retain their supplied GFR strengths
 - [x] Create player, season-rating and competition-stat tables
 - [ ] Decide how multiple league/team records in one season become one annual player rating
+- [x] Add a tested API-Football response normalizer (filters to selected leagues/seasons, preserves missing ratings as null, retains raw eligible records without aggregation)
 - [ ] Implement resumable pagination and retries
 - [ ] Import 2022–2024 player profiles and league ratings
 - [ ] Deduplicate player profiles across seasons, leagues and clubs
