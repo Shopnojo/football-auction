@@ -78,9 +78,10 @@ async function main() {
         rows: profiles.length,
         naturalKey: "provider_player_id",
         columns: [
-          "provider", "provider_player_id", "full_name", "first_name", "last_name", "age",
-          "date_of_birth", "nationality", "height", "weight", "photo_url", "position",
-          "position_detail", "is_active", "last_synced_at"
+          "api_provider (default: api-football)", "provider_player_id", "full_name",
+          "first_name", "last_name", "age", "date_of_birth", "nationality", "height",
+          "weight", "photo_url", "position", "position_detail", "is_active",
+          "last_synced_at", "provider_payload (currently not populated by normalizer)"
         ]
       },
       "public.player_competition_stats": {
@@ -90,10 +91,12 @@ async function main() {
         columns: [
           "player_id (resolve from provider_player_id)", "season_year", "provider_league_id",
           "league_name", "provider_team_id", "team_name", "rating", "appearances",
-          "minutes", "goals", "assists", "imported_at", "updated_at"
+          "minutes_played (source field: minutes)", "goals", "assists",
+          "raw_stats (currently not populated by normalizer)", "imported_at", "updated_at"
         ],
         rowsWithMissingTeamId: missingTeamIds,
-        rowsWithMissingRating: missingRatings
+        rowsWithMissingRating: missingRatings,
+        nullTeamIdUpsertRisk: "Existing UNIQUE(player_id, season_year, provider_league_id, provider_team_id) permits multiple rows when provider_team_id is NULL; do not rely on it alone for idempotent imports."
       },
       "public.player_season_ratings": {
         rows: 0,
