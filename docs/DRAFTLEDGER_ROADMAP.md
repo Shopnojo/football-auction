@@ -29,7 +29,8 @@ This checklist is the shared project tracker. GitHub `main` is the source of tru
 - [x] Harden API error-payload parsing and align audit deduplication checks with the importer
 - [x] Add a database import-plan dry run (mapping/validation only; no Supabase writes)
 - [x] Compare import-plan column mapping against the live Supabase schema
-- [ ] Design repeatable upserts for competition records with missing team IDs
+- [x] Centralize staged competition-record identity keys and test missing-team-ID fingerprints
+- [ ] Design repeatable database upserts for competition records with missing team IDs
 - [x] Fix bid RPC idempotency ordering and reject request-ID reuse with a different lot/amount
 - [x] Document authenticated bid RPC integration scenarios and state assertions (`docs/AUCTION_BID_TEST_PLAN.md`)
 - [ ] Implement and run authenticated integration tests for bid retries, mismatched request IDs, and concurrent bids
