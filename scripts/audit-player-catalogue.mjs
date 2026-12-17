@@ -60,7 +60,12 @@ async function main() {
         errors.push("Competition row " + row + " has invalid " + field + ".");
       }
     }
-    const key = [record.providerPlayerId, record.seasonYear, record.providerLeagueId, record.providerTeamId ?? "null"].join(":");
+    // Match the importer's deduplication key. Missing team IDs need other
+    // available identifiers, otherwise distinct rows can be falsely flagged
+    // merely because PostgreSQL/API data omitted the team ID.
+    const key = record.providerTeamId !== null && record.providerTeamId !== undefined
+      ? [record.providerPlayerId, record.seasonYear, record.providerLeagueId, record.providerTeamId].join(":")
+      : [record.providerPlayerId, record.seasonYear, record.providerLeagueId, "no-team", record.teamName ?? "no-name", record.rating ?? "no-rating", record.positionDetail ?? "no-position"].join(":");
     if (recordKeys.has(key)) {
       warnings.push("Potential duplicate competition key " + key + " (team ID may be missing or upstream rows may differ).");
     }
