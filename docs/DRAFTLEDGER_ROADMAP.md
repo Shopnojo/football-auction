@@ -30,6 +30,8 @@ This checklist is the shared project tracker. GitHub `main` is the source of tru
 - [x] Add a database import-plan dry run (mapping/validation only; no Supabase writes)
 - [x] Compare import-plan column mapping against the live Supabase schema
 - [ ] Design repeatable upserts for competition records with missing team IDs
+- [x] Fix bid RPC idempotency ordering and reject request-ID reuse with a different lot/amount
+- [ ] Add authenticated integration tests for bid retries, mismatched request IDs, and concurrent bids
 - [ ] Run a capped import and audit its actual output locally
 - [ ] Check import counts and data quality
 
