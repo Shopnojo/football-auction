@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test",
-    "import:players": "node scripts/import-player-catalogue.mjs"
+    "import:players": "node scripts/import-player-catalogue.mjs",
+    "audit:players": "node scripts/audit-player-catalogue.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.0",
