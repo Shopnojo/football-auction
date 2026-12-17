@@ -32,7 +32,8 @@ function finiteNumber(value) {
  */
 export function normalizePlayerItem(item, requestedSeason) {
   const sourcePlayer = item?.player;
-  if (!sourcePlayer || !Number.isInteger(Number(sourcePlayer.id))) {
+  if (!sourcePlayer || sourcePlayer.id === null || sourcePlayer.id === undefined || sourcePlayer.id === ""
+    || !Number.isSafeInteger(Number(sourcePlayer.id)) || Number(sourcePlayer.id) <= 0) {
     return { ok: false, reason: "missing_player_id" };
   }
 
@@ -57,6 +58,10 @@ export function normalizePlayerItem(item, requestedSeason) {
         providerTeamId: finiteNumber(stat.team?.id),
         teamName: stat.team?.name ?? null,
         rating: rating !== null && rating >= 0 && rating <= 10 ? rating : null,
+        appearances: finiteNumber(stat.games?.appearences ?? stat.games?.appearances),
+        minutes: finiteNumber(stat.games?.minutes),
+        goals: finiteNumber(stat.goals?.total),
+        assists: finiteNumber(stat.goals?.assists),
         positionDetail: stat.games?.position ?? null,
       };
     });
