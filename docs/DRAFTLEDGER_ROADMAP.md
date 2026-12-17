@@ -20,7 +20,8 @@ This checklist is the shared project tracker. GitHub `main` is the source of tru
 - [ ] Decide how multiple league/team records in one season become one annual player rating
 - [x] Add explicit aggregation strategies and tests without choosing an unapproved default
 - [x] Add a tested API-Football response normalizer (filters to selected leagues/seasons, preserves missing ratings as null, retains raw eligible records without aggregation)
-- [ ] Implement resumable pagination and retries
+- [x] Implement resumable pagination, retries, and local staging output (not yet runtime-verified)
+- [ ] Run a small capped import locally and inspect output
 - [ ] Import 2022–2024 player profiles and league ratings
 - [ ] Deduplicate player profiles across seasons, leagues and clubs
 - [ ] Record missing ratings without treating them as zero
