@@ -1,0 +1,80 @@
+# DraftLedger Development Roadmap
+
+This checklist is the shared project tracker. GitHub `main` is the source of truth for code; local secrets such as `.env.local` must never be committed.
+
+## Phase 1 — Development workflow
+- [x] API-Football connection test
+- [x] Check coverage flags for the 10 selected leagues in seasons 2022, 2023 and 2024
+- [x] Push local dependency and API-test changes to GitHub
+- [x] Add error details and rate-limit-aware retry/pacing to the pagination estimator
+- [ ] Verify estimator end-to-end locally after pulling
+- [ ] Run `npm audit` and `npm run build` on the current checkout
+- [ ] Confirm `.env.local` is ignored by Git
+
+## Phase 2 — Player catalogue and importer
+- [x] Select the 10 leagues and retain their supplied GFR strengths
+- [x] Create player, season-rating and competition-stat tables
+- [ ] Decide how multiple league/team records in one season become one annual player rating
+- [ ] Implement resumable pagination and retries
+- [ ] Import 2022–2024 player profiles and league ratings
+- [ ] Deduplicate player profiles across seasons, leagues and clubs
+- [ ] Record missing ratings without treating them as zero
+- [ ] Check import counts and data quality
+
+### Selected leagues and GFR strength
+| League | API-Football ID | GFR strength |
+|---|---:|---:|
+| Premier League | 39 | 90.8 |
+| Bundesliga | 78 | 86.4 |
+| LaLiga | 140 | 86.3 |
+| Serie A | 135 | 85.6 |
+| Ligue 1 | 61 | 85.3 |
+| Brazilian Série A | 71 | 84.0 |
+| Belgian Pro League | 144 | 82.6 |
+| Liga Portugal | 94 | 81.9 |
+| Argentine Primera División | 128 | 81.6 |
+| EFL Championship | 40 | 81.2 |
+
+The API coverage check marked all 30 league-season combinations (10 leagues × 2022, 2023, 2024) as having player coverage. This is a planning result; actual records will be checked during import.
+
+## Phase 3 — Valuation model
+- [ ] Finalise age curve and prospect/veteran treatment
+- [ ] Define rating multiplier
+- [ ] Define normalised league-strength multiplier
+- [ ] Set base price, minimum, maximum and rounding
+- [ ] Define missing/partial-history policy
+- [ ] Test representative players across leagues and ages
+
+## Phase 4 — Auction backend
+- [x] Create initial room, participant and membership tables
+- [x] Create player catalogue, lots, bids and sales tables
+- [x] Create initial atomic bid RPC
+- [ ] Fix/check bid-request idempotency
+- [ ] Implement timer expiry and atomic sale settlement
+- [ ] Enforce squad limits, goalkeeper minimum and purse constraints
+- [ ] Handle unsold lots, pauses and reconnects
+- [ ] Test concurrent bids and duplicate settlement
+
+## Phase 5 — Frontend integration
+- [ ] Inspect and consolidate current UI
+- [ ] Implement authentication/session flow
+- [ ] Implement room creation and invitation joining
+- [ ] Build lobby and manager/team views
+- [ ] Connect catalogue and calculated starting prices
+- [ ] Build live lot, bidding, timer and purse UI
+- [ ] Add real-time updates and reconnect handling
+- [ ] Add final squad and auction summary views
+
+## Phase 6 — Launch readiness
+- [ ] Test with multiple managers
+- [ ] Verify RLS and room isolation
+- [ ] Test bidding, timers, settlement, reconnects and constraints
+- [ ] Run production build and dependency audit
+- [ ] Deploy and run a full mock auction
+
+## Working rules
+1. Inspect the current repository before changing files.
+2. Keep secrets in local environment files; never use a `NEXT_PUBLIC_` prefix for the API-Football key.
+3. Make focused changes, commit them to GitHub, and report the commit SHA.
+4. Do not claim local build/runtime verification unless it was actually run.
+5. Prefer resumable imports and idempotent operations over one-shot scripts.
