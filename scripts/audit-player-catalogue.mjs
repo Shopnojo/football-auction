@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TARGET_LEAGUES } from "./lib/player-normalizer.mjs";
+import { competitionRecordKey } from "./lib/competition-record-key.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const OUTPUT = path.join(ROOT, ".cache", "player-import", "output");
@@ -63,9 +64,7 @@ async function main() {
     // Match the importer's deduplication key. Missing team IDs need other
     // available identifiers, otherwise distinct rows can be falsely flagged
     // merely because PostgreSQL/API data omitted the team ID.
-    const key = record.providerTeamId !== null && record.providerTeamId !== undefined
-      ? [record.providerPlayerId, record.seasonYear, record.providerLeagueId, record.providerTeamId].join(":")
-      : [record.providerPlayerId, record.seasonYear, record.providerLeagueId, "no-team", record.teamName ?? "no-name", record.rating ?? "no-rating", record.positionDetail ?? "no-position"].join(":");
+    const key = competitionRecordKey(record);
     if (recordKeys.has(key)) {
       warnings.push("Potential duplicate competition key " + key + " (team ID may be missing or upstream rows may differ).");
     }
