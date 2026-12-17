@@ -1,157 +1,108 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 
 const envPath = new URL("../.env.local", import.meta.url);
-const envContent = await readFile(envPath, "utf8");
-
+const cachePath = new URL("../.cache/import-estimate.json", import.meta.url);
+const envContent = await readFile(envPath, "utf8").catch(() => "");
 const match = envContent.match(/^\s*API_FOOTBALL_KEY\s*=\s*(.*?)\s*$/m);
-const apiKey = match?.[1]?.replace(/^["']|["']$/g, "");
-
+const apiKey = match?.[1]?.replace(/^["\']|["\']$/g, "");
 if (!apiKey || apiKey === "your_actual_api_key_here") {
   console.error("API_FOOTBALL_KEY is missing from .env.local.");
   process.exit(1);
 }
 
 const leagues = [
-  { id: 39, name: "Premier League" },
-  { id: 78, name: "Bundesliga" },
-  { id: 140, name: "LaLiga" },
-  { id: 135, name: "Serie A" },
-  { id: 61, name: "Ligue 1" },
-  { id: 71, name: "Brazilian Serie A" },
-  { id: 144, name: "Belgian Pro League" },
-  { id: 94, name: "Liga Portugal" },
-  { id: 128, name: "Argentine Primera Division" },
-  { id: 40, name: "EFL Championship" },
+  { id: 39, name: "Premier League" }, { id: 78, name: "Bundesliga" },
+  { id: 140, name: "LaLiga" }, { id: 135, name: "Serie A" },
+  { id: 61, name: "Ligue 1" }, { id: 71, name: "Brazilian Serie A" },
+  { id: 144, name: "Belgian Pro League" }, { id: 94, name: "Liga Portugal" },
+  { id: 128, name: "Argentine Primera Division" }, { id: 40, name: "EFL Championship" },
 ];
-
 const seasons = [2022, 2023, 2024];
 const REQUEST_GAP_MS = 6500;
 const MAX_RETRIES = 4;
-
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function readCache() {
+  try {
+    const data = JSON.parse(await readFile(cachePath, "utf8"));
+    return Array.isArray(data.rows) ? data.rows : [];
+  } catch { return []; }
+}
+async function saveCache(rows) {
+  await mkdir(dirname(cachePath.pathname), { recursive: true });
+  await writeFile(cachePath, JSON.stringify({ updatedAt: new Date().toISOString(), rows }, null, 2));
+}
 
 async function getPagination(leagueId, season) {
   const url = new URL("https://v3.football.api-sports.io/players");
   url.searchParams.set("league", String(leagueId));
   url.searchParams.set("season", String(season));
   url.searchParams.set("page", "1");
-
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
     let response;
-
     try {
-      response = await fetch(url, {
-        headers: { "x-apisports-key": apiKey },
-        signal: AbortSignal.timeout(20000),
-      });
+      response = await fetch(url, { headers: { "x-apisports-key": apiKey }, signal: AbortSignal.timeout(20000) });
     } catch (error) {
       if (attempt === MAX_RETRIES) throw error;
-      const delay = Math.min(10000 * 2 ** attempt, 60000);
-      console.warn(`  Network error; retrying in ${Math.ceil(delay / 1000)}s...`);
-      await sleep(delay);
-      continue;
+      const delay = Math.min(10000 * (2 ** attempt), 60000);
+      console.warn("Network error; retrying in " + Math.ceil(delay / 1000) + "s.");
+      await sleep(delay); continue;
     }
-
-    const rawBody = await response.text();
     let data;
-
-    try {
-      data = JSON.parse(rawBody);
-    } catch {
-      throw new Error(`HTTP ${response.status}: API returned non-JSON response.`);
-    }
-
-    const apiErrors = data.errors ?? {};
-    const rateLimited =
-      response.status === 429 ||
-      Object.values(apiErrors).some((value) =>
-        String(value).toLowerCase().includes("too many requests")
-      );
-
+    try { data = JSON.parse(await response.text()); }
+    catch { throw new Error("HTTP " + response.status + ": API returned non-JSON response."); }
+    const errors = data.errors || {};
+    const rateLimited = response.status === 429 || Object.values(errors).some((v) => String(v).toLowerCase().includes("too many requests"));
     if (rateLimited) {
-      if (attempt === MAX_RETRIES) {
-        throw new Error(
-          `Rate limit persisted after ${MAX_RETRIES} retries: ${JSON.stringify(apiErrors)}`
-        );
-      }
-
+      if (attempt === MAX_RETRIES) throw new Error("Rate limit persisted after retries: " + JSON.stringify(errors));
       const retryAfter = Number(response.headers.get("retry-after"));
-      const delay = Number.isFinite(retryAfter) && retryAfter > 0
-        ? retryAfter * 1000
-        : Math.min(15000 * 2 ** attempt, 120000);
-
-      console.warn(`  Rate limited; waiting ${Math.ceil(delay / 1000)}s before retry ${attempt + 1}/${MAX_RETRIES}...`);
-      await sleep(delay);
-      continue;
+      const delay = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : Math.min(15000 * (2 ** attempt), 120000);
+      console.warn("Rate limited; waiting " + Math.ceil(delay / 1000) + "s before retry " + (attempt + 1) + "/" + MAX_RETRIES + ".");
+      await sleep(delay); continue;
     }
-
-    if (!response.ok || Object.keys(apiErrors).length > 0) {
-      throw new Error(`HTTP ${response.status}: ${JSON.stringify(apiErrors)}`);
-    }
-
-    return {
-      resultsOnFirstPage: data.response?.length ?? 0,
-      totalPages: Number(data.paging?.total ?? 0),
-      reportedResults: Number(data.results ?? 0),
-    };
+    if (!response.ok || Object.keys(errors).length) throw new Error("HTTP " + response.status + ": " + JSON.stringify(errors));
+    return { resultsOnFirstPage: (data.response || []).length, totalPages: Number(data.paging?.total || 0), reportedResults: Number(data.results || 0) };
   }
-
   throw new Error("Request failed after retries.");
 }
 
 async function main() {
+  const cachedRows = await readCache();
   const rows = [];
-  let totalPages = 0;
-  let totalFirstPageRecords = 0;
-  let successful = 0;
-
-  console.log("Estimating player-data import size...");
-  console.log("Requests are paced to reduce HTTP 429 rate-limit failures.\n");
-
+  console.log("Estimating player-data import size. Successful combinations are cached; failed checks are retried.");
   for (const league of leagues) {
     for (const season of seasons) {
+      const cached = cachedRows.find((r) => r.leagueId === league.id && r.season === season && r.status === "OK");
+      if (cached) { rows.push(cached); console.log(league.name + " " + season + ": cached (" + cached.totalPages + " pages)"); continue; }
       try {
         const result = await getPagination(league.id, season);
-        rows.push({ league: league.name, season, ...result, status: "OK" });
-        successful += 1;
-        totalPages += result.totalPages;
-        totalFirstPageRecords += result.resultsOnFirstPage;
-
-        console.log(
-          `${league.name} ${season}: ${result.totalPages} pages, ${result.resultsOnFirstPage} records on page 1 (API results: ${result.reportedResults})`
-        );
+        const row = { leagueId: league.id, league: league.name, season, ...result, status: "OK" };
+        rows.push(row);
+        console.log(league.name + " " + season + ": " + result.totalPages + " pages; " + result.resultsOnFirstPage + " records on page 1.");
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        rows.push({ league: league.name, season, status: "FAILED", error: message });
-        console.error(`${league.name} ${season}: FAILED\n  Reason: ${message}`);
+        rows.push({ leagueId: league.id, league: league.name, season, status: "FAILED", error: message });
+        console.error(league.name + " " + season + ": FAILED — " + message);
       }
-
-      // Wait between combinations as well as between retries.
-      if (successful + rows.filter((row) => row.status === "FAILED").length < leagues.length * seasons.length) {
-        await sleep(REQUEST_GAP_MS);
-      }
+      await saveCache(rows);
+      if (rows.length < leagues.length * seasons.length) await sleep(REQUEST_GAP_MS);
     }
   }
-
-  const failed = rows.length - successful;
+  await saveCache(rows);
+  const good = rows.filter((r) => r.status === "OK");
+  const failed = rows.length - good.length;
+  const pages = good.reduce((sum, r) => sum + r.totalPages, 0);
+  const firstPage = good.reduce((sum, r) => sum + r.resultsOnFirstPage, 0);
   console.log("\n========== ESTIMATE ==========");
-  console.log(`Combinations checked: ${rows.length}`);
-  console.log(`Successful checks: ${successful}`);
-  console.log(`Failed checks: ${failed}`);
-  console.log(`Pages across successful combinations: ${totalPages}`);
-  console.log(`Records on first pages combined: ${totalFirstPageRecords}`);
-  console.log(`Estimated requests to fetch all pages for successful combinations: ${totalPages}`);
-  console.log(`Theoretical minimum at 100 requests/day: ${Math.ceil(totalPages / 100)} days`);
-  console.log("This is a request-count estimate; it does not count unique players or guarantee import completion time.");
-
-  if (failed > 0) {
-    console.log("\nSome combinations failed. Rerun later to retry the failed combinations; do not treat this estimate as complete.");
-    process.exitCode = 1;
-  }
+  console.log("Combinations checked: " + rows.length);
+  console.log("Successful checks: " + good.length);
+  console.log("Failed checks: " + failed);
+  console.log("Pages across successful combinations: " + pages);
+  console.log("Records on first pages combined (not unique players): " + firstPage);
+  console.log("Estimated requests for all pages in successful combinations: " + pages);
+  console.log("Theoretical minimum at 100 requests/day: " + Math.ceil(pages / 100) + " days, excluding retries and other API use.");
+  console.log("Progress saved to .cache/import-estimate.json. Successful combinations will not be requested again.");
+  if (failed) { console.error("Some combinations failed; rerun later to retry only failed checks."); process.exitCode = 1; }
 }
-
-main().catch((error) => {
-  console.error("Estimator failed.");
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exitCode = 1;
-});
+main().catch((error) => { console.error("Estimator failed: " + (error instanceof Error ? error.message : String(error))); process.exitCode = 1; });
