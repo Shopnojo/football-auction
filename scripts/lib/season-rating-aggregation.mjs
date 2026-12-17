@@ -17,8 +17,9 @@ export function aggregateSeasonRating(records, strategy) {
   }
 
   const valid = (Array.isArray(records) ? records : [])
+    .filter((record) => record?.rating !== null && record?.rating !== undefined && record?.rating !== "")
     .map((record) => ({
-      rating: Number(record?.rating),
+      rating: Number(record.rating),
       appearances: record?.appearances === null || record?.appearances === undefined || record?.appearances === ""
         ? null
         : Number(record.appearances),
