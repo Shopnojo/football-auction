@@ -26,6 +26,8 @@ This checklist is the shared project tracker. GitHub `main` is the source of tru
 - [ ] Deduplicate player profiles across seasons, leagues and clubs
 - [ ] Record missing ratings without treating them as zero
 - [x] Add a staged-data audit for IDs, rating ranges, competition metrics and league-season coverage
+- [x] Harden API error-payload parsing and align audit deduplication checks with the importer
+- [x] Add a database import-plan dry run (mapping/validation only; no Supabase writes)
 - [ ] Run a capped import and audit its actual output locally
 - [ ] Check import counts and data quality
 
