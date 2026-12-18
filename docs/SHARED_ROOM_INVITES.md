@@ -11,7 +11,7 @@ Use the project's publishable key, never a service-role or secret key in browser
 
 ## Applying the database migration
 
-Apply `supabase/migrations/20261218100000_draftledger_room_invites_and_membership_rpcs.sql` only after reconciling the existing migration-history mismatch documented in the project notes. Do not run it manually and also apply it through migration history.
+The migration `supabase/migrations/20261218043144_draftledger_room_invites_and_membership_rpcs.sql` has been applied to the hosted Supabase project. Its filename matches the recorded migration version. Do not apply it a second time.
 
 The migration:
 - creates `create_auction_room` and `join_auction_room` RPCs for the `authenticated` role (including anonymous Auth sessions);
