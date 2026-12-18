@@ -28,6 +28,7 @@ export default function SharedRoomPage() {
   const [timer, setTimer] = useState(30);
   const [increment, setIncrement] = useState(0.5);
   const [inviteInput, setInviteInput] = useState("");
+  const [isInviteLanding, setIsInviteLanding] = useState(false);
   const [inviteToken, setInviteToken] = useState("");
   const [roomId, setRoomId] = useState("");
   const [myMembershipId, setMyMembershipId] = useState("");
@@ -55,6 +56,7 @@ export default function SharedRoomPage() {
     if ([0.25, 0.5, 1].includes(bidIncrement)) setIncrement(bidIncrement);
     const token = params.get("invite") ?? "";
     if (token) {
+      setIsInviteLanding(true);
       setInviteToken(token);
       setInviteInput(window.location.href);
     }
@@ -96,8 +98,19 @@ export default function SharedRoomPage() {
       }
     };
     void load();
-    const interval = window.setInterval(() => void load(), 2500);
-    return () => { active = false; window.clearInterval(interval); };
+    let inFlight = false;
+    const refreshIfVisible = async () => {
+      if (!active || inFlight || document.visibilityState !== "visible") return;
+      inFlight = true;
+      try { await refreshRoom(); }
+      catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "Could not refresh the room."); }
+      finally { inFlight = false; }
+    };
+    const interval = window.setInterval(() => void refreshIfVisible(), 2500);
+    const onVisibility = () => { if (document.visibilityState === "visible") void refreshIfVisible(); };
+    window.addEventListener("focus", onVisibility);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => { active = false; window.clearInterval(interval); window.removeEventListener("focus", onVisibility); document.removeEventListener("visibilitychange", onVisibility); };
   }, [roomId, refreshRoom]);
 
   async function createRoom(event: React.FormEvent<HTMLFormElement>) {
@@ -208,8 +221,8 @@ export default function SharedRoomPage() {
         </header>
 
         {!room ? (
-          <div className="grid gap-6 md:grid-cols-2">
-            <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6 sm:p-8">
+          <div className={isInviteLanding ? "mx-auto max-w-xl" : "grid gap-6 md:grid-cols-2"}>
+            <section className={`${isInviteLanding ? "hidden " : ""}rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6 sm:p-8`}>
               <p className="mb-2 font-mono text-[10px] tracking-widest text-[#77766e]">01 / HOST A ROOM</p>
               <h1 className="mb-2 font-serif text-3xl">Create a shared <em className="text-[#9d321c]">auction.</em></h1>
               <p className="mb-6 text-sm text-[#77766e]">A guest session is created securely in Supabase. Your room has a private invitation token; only people with the link can join.</p>
@@ -229,7 +242,7 @@ export default function SharedRoomPage() {
             </section>
 
             <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6 sm:p-8">
-              <p className="mb-2 font-mono text-[10px] tracking-widest text-[#77766e]">02 / JOIN A ROOM</p>
+              <p className="mb-2 font-mono text-[10px] tracking-widest text-[#77766e]">{isInviteLanding ? "ROOM INVITATION / JOIN" : "02 / JOIN A ROOM"}</p>
               <h2 className="mb-2 font-serif text-3xl">Join your <em className="text-[#9d321c]">manager.</em></h2>
               <p className="mb-6 text-sm text-[#77766e]">Open the invitation link you received, or paste it below. You do not need an email or password.</p>
               <form className="grid gap-4" onSubmit={joinRoom}>
