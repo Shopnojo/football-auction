@@ -11,6 +11,10 @@ npm run dev
 
 Visit http://localhost:3000.
 
+## Shared room invite flow
+
+The `/room` route creates a Supabase anonymous Auth session, creates a room through a validated database RPC, and lets another manager join through a high-entropy invitation link. It requires `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local` / deployment settings. The invite and room roster flow is connected to Supabase, but bidding, timers, lots and settlement on the main auction floor remain local demo state and are not yet synchronized between browsers.
+
 ## Current prototype features
 
 - Reference-inspired editorial design with light/dark mode toggle
