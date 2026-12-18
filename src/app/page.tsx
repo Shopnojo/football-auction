@@ -78,8 +78,9 @@ export default function AuctionRoom(){
  function log(text:string,type:Activity["type"]="info"){setActivity(prev=>[{time:timeNow(),text,type},...prev].slice(0,8))}
  function joinTeam(i:number){if(i===0||joinedTeams.includes(i)||joinedTeams.length>=config.managerCount||running)return;setJoinedTeams(prev=>[...prev,i]);log(`${teams[i].name} joined the room`);setToast(`${teams[i].name} joined the room.`)}
  function createAuction(){
-  if(!Number.isFinite(config.purse)||config.purse<=0||!Number.isInteger(config.squadSize)||config.squadSize<2||config.squadSize>40||!Number.isInteger(config.duration)||config.duration<10||config.duration>180||!Number.isInteger(config.managerCount)||config.managerCount<2||config.managerCount>8||![.25,.5,1].includes(config.increment)){setToast("Check the auction settings before continuing.");return}
-  setTeams(makeTeams(config.purse));setPlayerIndex(0);setSeconds(config.duration);setLobbySeconds(120);setJoinedTeams([0]);setCurrentBid(0);setLeader(-1);setRunning(false);setSoldIds([]);setUnsoldIds([]);setActivity([{time:timeNow(),text:"Auction room created · waiting for managers to join",type:"info"}]);setEnteredAuction(true);setToast("Room created. Waiting for managers to join.");
+  if(!Number.isFinite(config.purse)||config.purse<=0||!Number.isInteger(config.squadSize)||config.squadSize<2||config.squadSize>40||!Number.isInteger(config.duration)||![15,20,30,45,60].includes(config.duration)||!Number.isInteger(config.managerCount)||config.managerCount<2||config.managerCount>8||![.25,.5,1].includes(config.increment)){setToast("Check the auction settings before continuing.");return}
+  const params=new URLSearchParams({managerCount:String(config.managerCount),purse:String(config.purse),squadSize:String(config.squadSize),timer:String(config.duration),increment:String(config.increment)});
+  window.location.assign(`/room?${params.toString()}`);
  }
  function placeBid(amount:number){
   if(!running){setToast("Start the auction before bidding.");return}
