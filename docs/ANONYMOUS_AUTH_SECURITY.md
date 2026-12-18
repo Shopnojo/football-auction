@@ -4,7 +4,7 @@
 
 DraftLedger permits Supabase anonymous Auth sessions. An anonymous Auth user has a valid `auth.uid()` and uses the `authenticated` Postgres role. The Supabase advisor warning for policies targeting `authenticated` is expected under this product choice; review each policy predicate rather than disabling anonymous sign-ins.
 
-The migration `20261218100000_draftledger_room_invites_and_membership_rpcs.sql` implements the room entry boundary:
+The migration `20261218043144_draftledger_room_invites_and_membership_rpcs.sql` implements the room entry boundary:
 
 - Room creation and joining are performed by SECURITY DEFINER RPCs that require `auth.uid()`.
 - Joining requires possession of a high-entropy invitation token; only its SHA-256 hash is stored.
