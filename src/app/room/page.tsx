@@ -1,0 +1,250 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Check, Copy, LoaderCircle, ShieldCheck, Users } from "lucide-react";
+import Link from "next/link";
+import { callRoomRpc, ensureAnonymousSession, randomInviteToken, selectRoomRows, sha256Hex } from "@/lib/supabase-rest";
+
+type Room = {
+  id: string; host_user_id: string; name: string; status: string; manager_count: number;
+  purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number;
+};
+type Membership = {
+  id: string; room_id: string; participant_id: string; team_name: string; slot_number: number;
+  remaining_purse_millions: number; squad_count: number;
+};
+type Participant = { id: string; room_id: string; user_id: string; display_name: string; role: "host" | "manager"; joined_at: string };
+type RoomActionResult = { room_id: string; participant_id: string; membership_id: string; slot_number: number; role: "host" | "member" };
+
+const money = (n: number) => "£" + Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + "M";
+
+export default function SharedRoomPage() {
+  const [displayName, setDisplayName] = useState("");
+  const [teamName, setTeamName] = useState("");
+  const [roomName, setRoomName] = useState("DraftLedger Auction");
+  const [managerCount, setManagerCount] = useState(2);
+  const [purse, setPurse] = useState(500);
+  const [squadSize, setSquadSize] = useState(20);
+  const [timer, setTimer] = useState(30);
+  const [increment, setIncrement] = useState(0.5);
+  const [inviteInput, setInviteInput] = useState("");
+  const [inviteToken, setInviteToken] = useState("");
+  const [roomId, setRoomId] = useState("");
+  const [myMembershipId, setMyMembershipId] = useState("");
+  const [myRole, setMyRole] = useState<"host" | "member" | "">("");
+  const [room, setRoom] = useState<Room | null>(null);
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [copied, setCopied] = useState(false);
+  const inviteUrl = useMemo(() => inviteToken && typeof window !== "undefined" ? `${window.location.origin}/room?invite=${inviteToken}` : "", [inviteToken, roomId]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("invite") ?? "";
+    if (token) {
+      setInviteToken(token);
+      setInviteInput(window.location.href);
+    }
+  }, []);
+
+  const refreshRoom = useCallback(async () => {
+    if (!roomId) return;
+    const roomRows = await selectRoomRows<Room>("auction_rooms", {
+      id: `eq.${roomId}`,
+      select: "id,host_user_id,name,status,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions",
+    }, displayName || "Manager");
+    if (!roomRows[0]) throw new Error("This room is no longer available to your session.");
+    const [memberRows, participantRows] = await Promise.all([
+      selectRoomRows<Membership>("memberships", {
+        room_id: `eq.${roomId}`,
+        select: "id,room_id,participant_id,team_name,slot_number,remaining_purse_millions,squad_count",
+        order: "slot_number.asc",
+      }, displayName || "Manager"),
+      selectRoomRows<Participant>("participants", {
+        room_id: `eq.${roomId}`,
+        select: "id,room_id,user_id,display_name,role,joined_at",
+        order: "joined_at.asc",
+      }, displayName || "Manager"),
+    ]);
+    setRoom(roomRows[0]);
+    setMemberships(memberRows);
+    setParticipants(participantRows);
+  }, [roomId, displayName]);
+
+  useEffect(() => {
+    if (!roomId) return;
+    let active = true;
+    const load = async () => {
+      try {
+        if (!active) return;
+        await refreshRoom();
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not refresh the room.");
+      }
+    };
+    void load();
+    const interval = window.setInterval(() => void load(), 2500);
+    return () => { active = false; window.clearInterval(interval); };
+  }, [roomId, refreshRoom]);
+
+  async function createRoom(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      if (!Number.isFinite(purse) || purse <= 0 || !Number.isInteger(squadSize) || squadSize < 2 || squadSize > 40) {
+        throw new Error("Check the purse and squad-size values.");
+      }
+      if (!displayName.trim() || !teamName.trim() || !roomName.trim()) throw new Error("Enter your name, team name and room name.");
+      await ensureAnonymousSession(displayName);
+      const token = randomInviteToken();
+      const tokenHash = await sha256Hex(token);
+      const result = await callRoomRpc<RoomActionResult>("create_auction_room", {
+        p_name: roomName.trim(),
+        p_manager_count: managerCount,
+        p_purse_millions: purse,
+        p_squad_size: squadSize,
+        p_bid_timer_seconds: timer,
+        p_bid_increment_millions: increment,
+        p_display_name: displayName.trim(),
+        p_team_name: teamName.trim(),
+        p_invite_token_hash: tokenHash,
+      }, displayName);
+      setInviteToken(token);
+      setMyMembershipId(result.membership_id);
+      setMyRole("host");
+      setRoomId(result.room_id);
+      setNotice("Room created. Copy the invite link and send it to your other manager.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not create the room.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function tokenFromInput(value: string): string {
+    const trimmed = value.trim();
+    try {
+      const parsed = new URL(trimmed);
+      return parsed.searchParams.get("invite") ?? trimmed;
+    } catch {
+      return trimmed;
+    }
+  }
+
+  async function joinRoom(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true); setError(""); setNotice("");
+    try {
+      if (!displayName.trim() || !teamName.trim()) throw new Error("Enter your display name and team name.");
+      const token = tokenFromInput(inviteInput || inviteToken);
+      if (!/^[0-9a-f]{64}$/i.test(token)) throw new Error("Paste a valid DraftLedger invitation link.");
+      await ensureAnonymousSession(displayName);
+      const tokenHash = await sha256Hex(token.toLowerCase());
+      const result = await callRoomRpc<RoomActionResult>("join_auction_room", {
+        p_invite_token_hash: tokenHash,
+        p_display_name: displayName.trim(),
+        p_team_name: teamName.trim(),
+      }, displayName);
+      setInviteToken(token.toLowerCase());
+      setMyMembershipId(result.membership_id);
+      setMyRole(result.role);
+      setRoomId(result.room_id);
+      setNotice("You joined the room. Your guest session is saved in this browser.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not join the room.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function copyInvite() {
+    if (!inviteUrl) return;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopied(true);
+      setNotice("Invite link copied.");
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      setError("Clipboard access was blocked. Select and copy the invite link manually.");
+    }
+  }
+
+  const currentMembership = memberships.find((membership) => membership.id === myMembershipId);
+  const participantById = useMemo(() => new Map(participants.map((participant) => [participant.id, participant])), [participants]);
+
+  return (
+    <main className="min-h-screen bg-[#e9e8e2] px-4 py-8 text-[#20221e] sm:px-8">
+      <div className="mx-auto max-w-5xl">
+        <header className="mb-8 flex items-center justify-between border-b border-[#d8d5ca] pb-4">
+          <Link href="/" className="flex items-center gap-2 font-mono text-xs font-bold tracking-widest"><span className="text-xl text-[#9d321c]">◈</span>DRAFTLEDGER<span className="text-[#9d321c]">.</span></Link>
+          <Link href="/" className="flex items-center gap-2 text-xs text-[#77766e] hover:text-[#9d321c]"><ArrowLeft size={14}/>Back to demo</Link>
+        </header>
+
+        {!room ? (
+          <div className="grid gap-6 md:grid-cols-2">
+            <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6 sm:p-8">
+              <p className="mb-2 font-mono text-[10px] tracking-widest text-[#77766e]">01 / HOST A ROOM</p>
+              <h1 className="mb-2 font-serif text-3xl">Create a shared <em className="text-[#9d321c]">auction.</em></h1>
+              <p className="mb-6 text-sm text-[#77766e]">A guest session is created securely in Supabase. Your room has a private invitation token; only people with the link can join.</p>
+              <form className="grid gap-4" onSubmit={createRoom}>
+                <label className="grid gap-1 text-xs">Your display name<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" maxLength={40} required value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="e.g. Alex"/></label>
+                <label className="grid gap-1 text-xs">Your team name<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" maxLength={40} required value={teamName} onChange={e=>setTeamName(e.target.value)} placeholder="e.g. Northern XI"/></label>
+                <label className="grid gap-1 text-xs">Room name<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" maxLength={80} required value={roomName} onChange={e=>setRoomName(e.target.value)}/></label>
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="grid gap-1 text-xs">Managers<select className="rounded border border-[#d8d5ca] bg-white px-3 py-2" value={managerCount} onChange={e=>setManagerCount(Number(e.target.value))}>{[2,3,4,5,6,7,8].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+                  <label className="grid gap-1 text-xs">Purse (£M)<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" type="number" min={1} max={10000} required value={purse} onChange={e=>setPurse(Number(e.target.value))}/></label>
+                  <label className="grid gap-1 text-xs">Squad size<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" type="number" min={2} max={40} required value={squadSize} onChange={e=>setSquadSize(Number(e.target.value))}/></label>
+                  <label className="grid gap-1 text-xs">Bid timer<select className="rounded border border-[#d8d5ca] bg-white px-3 py-2" value={timer} onChange={e=>setTimer(Number(e.target.value))}>{[15,20,30,45,60].map(n=><option key={n} value={n}>{n}s</option>)}</select></label>
+                  <label className="grid gap-1 text-xs">Bid increment<select className="rounded border border-[#d8d5ca] bg-white px-3 py-2" value={increment} onChange={e=>setIncrement(Number(e.target.value))}><option value={0.25}>£0.25M</option><option value={0.5}>£0.5M</option><option value={1}>£1M</option></select></label>
+                </div>
+                <button disabled={busy} className="flex items-center justify-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold tracking-wider text-white disabled:opacity-50">{busy?<LoaderCircle size={15} className="animate-spin"/>:"CREATE ROOM & INVITE"}</button>
+              </form>
+            </section>
+
+            <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6 sm:p-8">
+              <p className="mb-2 font-mono text-[10px] tracking-widest text-[#77766e]">02 / JOIN A ROOM</p>
+              <h2 className="mb-2 font-serif text-3xl">Join your <em className="text-[#9d321c]">manager.</em></h2>
+              <p className="mb-6 text-sm text-[#77766e]">Open the invitation link you received, or paste it below. You do not need an email or password.</p>
+              <form className="grid gap-4" onSubmit={joinRoom}>
+                <label className="grid gap-1 text-xs">Your display name<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" maxLength={40} required value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="e.g. Jamie"/></label>
+                <label className="grid gap-1 text-xs">Your team name<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" maxLength={40} required value={teamName} onChange={e=>setTeamName(e.target.value)} placeholder="e.g. Riverside FC"/></label>
+                <label className="grid gap-1 text-xs">Invitation link or token<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" required value={inviteInput} onChange={e=>setInviteInput(e.target.value)} placeholder="Paste the full link here"/></label>
+                <button disabled={busy} className="flex items-center justify-center gap-2 rounded border border-[#9d321c] px-4 py-3 text-xs font-semibold tracking-wider text-[#9d321c] disabled:opacity-50">{busy?<LoaderCircle size={15} className="animate-spin"/>:"JOIN ROOM"}</button>
+              </form>
+              <div className="mt-6 flex items-start gap-2 border-t border-[#d8d5ca] pt-4 text-xs text-[#77766e]"><ShieldCheck size={16} className="shrink-0 text-[#719b37]"/><p>The invite token is stored as a SHA-256 hash in the database. Room membership is created by a validated database function, not by direct client writes.</p></div>
+            </section>
+          </div>
+        ) : (
+          <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6 sm:p-8">
+            <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+              <div><p className="mb-2 font-mono text-[10px] tracking-widest text-[#77766e]">SHARED ROOM / {room.id.slice(0,8).toUpperCase()}</p><h1 className="font-serif text-3xl">{room.name}</h1><p className="mt-2 text-sm text-[#77766e]">{memberships.length} / {room.manager_count} managers joined</p></div>
+              {myRole === "host" && <button onClick={copyInvite} className="flex items-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold text-white">{copied?<Check size={15}/>:<Copy size={15}/>} {copied?"COPIED":"COPY INVITE LINK"}</button>}
+            </div>
+            {inviteUrl && myRole === "host" && <label className="mb-6 grid gap-2 text-xs text-[#77766e]">Invitation link<input readOnly value={inviteUrl} onFocus={e=>e.currentTarget.select()} className="w-full rounded border border-[#d8d5ca] bg-white px-3 py-3 font-mono text-xs text-[#20221e]"/></label>}
+            <div className="mb-6 grid gap-3 sm:grid-cols-3">
+              <div className="rounded bg-[#f2f0e9] p-4"><p className="text-[10px] text-[#77766e]">TEAM PURSE</p><strong className="mt-1 block text-xl">{money(Number(room.purse_millions))}</strong></div>
+              <div className="rounded bg-[#f2f0e9] p-4"><p className="text-[10px] text-[#77766e]">SQUAD SIZE</p><strong className="mt-1 block text-xl">{room.squad_size}</strong></div>
+              <div className="rounded bg-[#f2f0e9] p-4"><p className="text-[10px] text-[#77766e]">BID RULES</p><strong className="mt-1 block text-xl">{room.bid_timer_seconds}s / £{room.bid_increment_millions}M</strong></div>
+            </div>
+            <div className="mb-6 flex items-center gap-2"><Users size={17}/><h2 className="font-serif text-xl">Managers in this room</h2></div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {memberships.map((membership) => {
+                const person = participantById.get(membership.participant_id);
+                return <div key={membership.id} className="flex items-center justify-between rounded border border-[#d8d5ca] px-4 py-3"><div><strong className="block text-sm">{membership.team_name}</strong><span className="text-xs text-[#77766e]">{person?.display_name ?? "Manager"}{person?.role === "host" ? " · Host" : ""}</span></div><span className="font-mono text-[10px] text-[#77766e]">SLOT {membership.slot_number}</span></div>;
+              })}
+              {Array.from({ length: Math.max(0, room.manager_count - memberships.length) }, (_, index) => <div key={`waiting-${index}`} className="flex items-center gap-3 rounded border border-dashed border-[#d8d5ca] px-4 py-3 text-sm text-[#77766e]"><Users size={14}/>Waiting for manager {memberships.length + index + 1}</div>)}
+            </div>
+            <div className="mt-6 rounded border border-[#d8d5ca] bg-[#f2f0e9] p-4 text-sm"><strong className="block">Invite flow is connected; bidding is not yet shared.</strong><p className="mt-1 text-[#77766e]">This confirms both guests can join the same secured room. The current auction floor still uses browser-local demo state, so we must connect lots, bids, timers and settlement to the database before treating a two-person auction as a valid end-to-end test.</p></div>
+            {currentMembership && <p className="mt-4 text-xs text-[#77766e]">You are in slot {currentMembership.slot_number} · {currentMembership.team_name}.</p>}
+          </section>
+        )}
+
+        {(error || notice) && <div role="status" className={`mt-5 rounded border px-4 py-3 text-sm ${error ? "border-red-300 bg-red-50 text-red-800" : "border-green-300 bg-green-50 text-green-800"}`}>{error || notice}</div>}
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[#d8d5ca] pt-4 text-[10px] tracking-wider text-[#77766e]"><span>◈ DRAFTLEDGER</span><span>GUEST ACCESS · ROOM-MEMBERSHIP CHECKS</span></footer>
+      </div>
+    </main>
+  );
+}
