@@ -173,7 +173,7 @@ export default function SharedRoomPage() {
   }
 
   const currentMembership = memberships.find((membership) => membership.id === myMembershipId);
-  const participantById = useMemo(() => new Map(participants.map((participant) => [participant.id, participant])), [participants]);
+  const participantById = useMemo(() => new Map<string, Participant>(participants.map((participant) => [participant.id, participant] as const)), [participants]);
 
   return (
     <main className="min-h-screen bg-[#e9e8e2] px-4 py-8 text-[#20221e] sm:px-8">
