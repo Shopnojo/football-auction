@@ -73,8 +73,8 @@ The API coverage check marked all 30 league-season combinations (10 leagues × 2
 
 ## Phase 5 — Frontend integration
 - [ ] Inspect and consolidate current UI
-- [ ] Implement authentication/session flow
-- [ ] Implement room creation and invitation joining
+- [x] Implement browser-persisted anonymous Auth session flow (REST Auth endpoints; environment variables required)
+- [x] Implement secure room creation and invitation joining with hashed invite tokens and room-scoped roster reads (shared lobby only; auction state is still local)
 - [ ] Build lobby and manager/team views
 - [ ] Connect catalogue and calculated starting prices
 - [ ] Build live lot, bidding, timer and purse UI
