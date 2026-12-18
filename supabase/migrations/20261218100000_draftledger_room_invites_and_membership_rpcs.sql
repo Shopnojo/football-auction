@@ -132,6 +132,7 @@ declare
   v_participant_id uuid;
   v_membership_id uuid;
   v_slot_number integer;
+  v_existing_role text;
   v_display_name text := btrim(coalesce(p_display_name, ''));
   v_team_name text := btrim(coalesce(p_team_name, ''));
   v_count integer;
@@ -160,7 +161,7 @@ begin
   end if;
 
   -- A retry from an existing member is idempotent and does not consume another slot.
-  select p.id into v_participant_id
+  select p.id, p.role into v_participant_id, v_existing_role
   from public.participants p
   where p.room_id = v_room.id and p.user_id = v_user_id;
 
@@ -174,7 +175,7 @@ begin
       'participant_id', v_participant_id,
       'membership_id', v_membership_id,
       'slot_number', v_slot_number,
-      'role', 'member'
+      'role', v_existing_role
     );
   end if;
 
