@@ -43,3 +43,11 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 @media(max-width:560px){.landing-wrap{padding:25px 13px 35px;gap:25px}.landing-intro h1{font-size:45px}.landing-subtitle{font-size:14px}.landing-preview{padding:13px;min-height:205px;margin-top:22px}.preview-top,.preview-bottom{font-size:8px}.preview-teams{margin-top:21px;gap:5px}.preview-teams span{width:25px;height:25px;font-size:8px}.preview-center{margin:13px auto 16px;padding:14px 8px}.preview-center strong{font-size:25px}.landing-config{padding:19px 15px}.landing-config h2{font-size:31px}.landing-field-row{gap:9px}.landing-config label{font-size:9px}.landing-config input,.landing-config select{height:42px;font-size:13px}.landing-rule strong{font-size:12px}.landing-submit{min-height:48px;font-size:10px}}
 
 .shared-room-link{display:inline-flex;align-items:center;gap:5px;padding:8px 10px;border:1px solid var(--accent);color:var(--accent);font:9px var(--mono);letter-spacing:.05em;text-decoration:none;white-space:nowrap}.shared-room-link:hover{background:var(--accent-soft)}@media(max-width:520px){.shared-room-link{padding:7px 6px;font-size:8px}.topbar{gap:10px;padding:0 3%}.room-meta{gap:5px;font-size:8px}}
+
+
+/* Landing preview: manager profile avatars instead of team initials in square tiles. */
+.preview-teams{align-items:center;gap:clamp(8px,1.5vw,19px);margin-top:29px}
+.preview-teams .preview-avatar{display:grid;place-items:center;width:clamp(34px,3.5vw,48px);height:clamp(34px,3.5vw,48px);flex:0 0 auto;border:1px solid color-mix(in srgb,var(--avatar-color) 72%,var(--line));border-radius:50%;background:var(--avatar-color);color:#34352e;box-shadow:0 2px 0 #00000008}
+.preview-teams .preview-avatar svg{width:58%;height:58%;stroke-width:1.6}
+.preview-center{margin-top:16px}
+@media(max-width:560px){.preview-teams{gap:clamp(5px,1.5vw,9px);margin-top:21px}.preview-teams .preview-avatar{width:clamp(27px,7vw,35px);height:clamp(27px,7vw,35px)}}
