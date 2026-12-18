@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Copy, LoaderCircle, ShieldCheck, Users } from "lucide-react";
+import { ArrowLeft, Check, Copy, LoaderCircle, Play, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { callRoomRpc, ensureAnonymousSession, randomInviteToken, selectRoomRows, sha256Hex } from "@/lib/supabase-rest";
 
@@ -43,6 +43,16 @@ export default function SharedRoomPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const count = Number(params.get("managerCount"));
+    const roomPurse = Number(params.get("purse"));
+    const size = Number(params.get("squadSize"));
+    const bidTimer = Number(params.get("timer"));
+    const bidIncrement = Number(params.get("increment"));
+    if (Number.isInteger(count) && count >= 2 && count <= 8) setManagerCount(count);
+    if (Number.isFinite(roomPurse) && roomPurse > 0) setPurse(roomPurse);
+    if (Number.isInteger(size) && size >= 2 && size <= 40) setSquadSize(size);
+    if ([15, 20, 30, 45, 60].includes(bidTimer)) setTimer(bidTimer);
+    if ([0.25, 0.5, 1].includes(bidIncrement)) setIncrement(bidIncrement);
     const token = params.get("invite") ?? "";
     if (token) {
       setInviteToken(token);
@@ -160,6 +170,20 @@ export default function SharedRoomPage() {
     }
   }
 
+  async function startAuction() {
+    if (!roomId || myRole !== "host" || !room || room.status !== "lobby") return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await callRoomRpc("start_auction_room", { p_room_id: roomId }, displayName || "Host");
+      await refreshRoom();
+      setNotice("Auction started. All managers in this room can see the live room status.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not start the auction.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function copyInvite() {
     if (!inviteUrl) return;
     try {
@@ -221,9 +245,16 @@ export default function SharedRoomPage() {
           <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6 sm:p-8">
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
               <div><p className="mb-2 font-mono text-[10px] tracking-widest text-[#77766e]">SHARED ROOM / {room.id.slice(0,8).toUpperCase()}</p><h1 className="font-serif text-3xl">{room.name}</h1><p className="mt-2 text-sm text-[#77766e]">{memberships.length} / {room.manager_count} managers joined</p></div>
-              {myRole === "host" && <button onClick={copyInvite} className="flex items-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold text-white">{copied?<Check size={15}/>:<Copy size={15}/>} {copied?"COPIED":"COPY INVITE LINK"}</button>}
+              <div className="flex flex-wrap gap-2">
+                {myRole === "host" && <button onClick={copyInvite} className="flex items-center gap-2 rounded border border-[#9d321c] px-4 py-3 text-xs font-semibold text-[#9d321c]">{copied?<Check size={15}/>:<Copy size={15}/>} {copied?"COPIED":"COPY INVITE LINK"}</button>}
+                {myRole === "host" && room.status === "lobby" && <button disabled={busy || memberships.length !== room.manager_count} onClick={startAuction} className="flex items-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"><Play size={15}/>{busy?"STARTING…":"START AUCTION"}</button>}
+              </div>
             </div>
             {inviteUrl && myRole === "host" && <label className="mb-6 grid gap-2 text-xs text-[#77766e]">Invitation link<input readOnly value={inviteUrl} onFocus={e=>e.currentTarget.select()} className="w-full rounded border border-[#d8d5ca] bg-white px-3 py-3 font-mono text-xs text-[#20221e]"/></label>}
+            <div role="status" className={`mb-5 rounded border px-4 py-3 text-sm ${room.status === "live" ? "border-green-300 bg-green-50 text-green-900" : "border-[#d8d5ca] bg-[#f2f0e9] text-[#77766e]"}`}>
+              <strong>{room.status === "live" ? "AUCTION STARTED" : "LOBBY OPEN"}</strong>
+              <p className="mt-1">{room.status === "live" ? "The host has started this room. The live auction floor still needs to be connected to shared lots and bids." : myRole === "host" ? `${memberships.length} of ${room.manager_count} managers joined. Fill every slot to enable Start Auction.` : "Waiting for the host to start the auction."}</p>
+            </div>
             <div className="mb-6 grid gap-3 sm:grid-cols-3">
               <div className="rounded bg-[#f2f0e9] p-4"><p className="text-[10px] text-[#77766e]">TEAM PURSE</p><strong className="mt-1 block text-xl">{money(Number(room.purse_millions))}</strong></div>
               <div className="rounded bg-[#f2f0e9] p-4"><p className="text-[10px] text-[#77766e]">SQUAD SIZE</p><strong className="mt-1 block text-xl">{room.squad_size}</strong></div>
