@@ -10,6 +10,9 @@ type AuthSession = {
 type AuthResponse = Partial<AuthSession> & { expires_in?: number; error?: string; msg?: string; message?: string };
 type SupabaseConfig = { url: string; key: string };
 
+// Serialize refresh-token rotation across concurrent API calls.
+let refreshInFlight: Promise<AuthSession> | null = null;
+
 function getConfig(): SupabaseConfig {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -63,10 +66,15 @@ export async function ensureAnonymousSession(displayName: string): Promise<AuthS
     return existing;
   }
   if (existing?.refresh_token) {
+    if (!refreshInFlight) {
+      refreshInFlight = authRequest("token?grant_type=refresh_token", { refresh_token: existing.refresh_token })
+        .then((response) => storeSession(response))
+        .finally(() => { refreshInFlight = null; });
+    }
     try {
-      return storeSession(await authRequest("token?grant_type=refresh_token", { refresh_token: existing.refresh_token }));
+      return await refreshInFlight;
     } catch {
-      throw new Error("Your guest session could not be refreshed. This browser may have lost its guest account. Clear this site's DraftLedger guest session only if you are happy to start a new identity.");
+      throw new Error("Your guest session could not be refreshed. Your room membership is tied to this guest identity, so do not clear the site data. Try returning to the same browser; if refresh continues to fail, the guest account may need recovery.");
     }
   }
   return storeSession(await authRequest("signup", { data: { display_name: displayName.trim().slice(0, 40) } }));
