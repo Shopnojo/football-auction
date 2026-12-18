@@ -30,4 +30,4 @@ The new migration was executed inside a database transaction and rolled back aft
 - the `anon` Postgres role cannot execute those RPCs directly;
 - unauthenticated calls to both RPCs are rejected.
 
-These are database-level smoke checks, not a full two-browser integration test. The migration has not been applied permanently to the hosted project. Apply it only after pulling the matching repository state and confirming the migration list is aligned.
+These are database-level smoke checks, not a full two-browser integration test. The migration is applied to the hosted Supabase project and the migration file has been renamed to match the recorded version (`20261218043144`). Keep this file aligned with that version in future pulls.
