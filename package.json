@@ -11,7 +11,9 @@
     "import:players": "node scripts/import-player-catalogue.mjs",
     "audit:players": "node scripts/audit-player-catalogue.mjs",
     "plan:player-import": "node scripts/plan-player-import.mjs",
-    "import:players:db": "node scripts/import-player-catalogue-to-db.mjs"
+    "import:players:db": "node scripts/import-player-catalogue-to-db.mjs",
+    "ratings:season": "node scripts/aggregate-player-season-ratings.mjs",
+    "ratings:season:apply": "node scripts/aggregate-player-season-ratings.mjs --apply"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.0",
