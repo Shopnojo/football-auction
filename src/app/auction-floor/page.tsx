@@ -35,6 +35,7 @@ export default function AuctionFloorPage() {
   const [saleMessage, setSaleMessage] = useState("");
   const [showSquad, setShowSquad] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [endingAuction, setEndingAuction] = useState(false);
   const [transitionRemaining, setTransitionRemaining] = useState(0);
   const seenBidIds = useRef<Set<string> | null>(null);
   const lastSaleId = useRef<string | null>(null);
@@ -161,6 +162,21 @@ export default function AuctionFloorPage() {
       .finally(() => { advanceInFlight.current = false; });
   }, [saved, room?.status, room?.next_lot_at, activeLot?.id, transitionRemaining, refresh]);
 
+  async function endAuction() {
+    if (!saved || saved.role !== "host" || endingAuction) return;
+    if (!window.confirm("End the auction for everyone now? Unsold and queued players will not be auctioned.")) return;
+    setEndingAuction(true);
+    setError("");
+    try {
+      await callRoomRpc("end_auction_room", { p_room_id: saved.roomId }, saved.displayName);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not end the auction.");
+    } finally {
+      setEndingAuction(false);
+    }
+  }
+
   async function placeBid(amount: number) {
     if (!saved || !room || !currentMembership || !activeLot || !Number.isFinite(amount)) return;
     setError("");
@@ -215,8 +231,8 @@ export default function AuctionFloorPage() {
       {toast && <div role="status" aria-live="polite" className="fixed right-4 top-4 z-40 rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] px-5 py-3 text-sm font-semibold shadow-lg">{toast}</div>}
       {saleMessage && <div role="status" aria-live="polite" className="fixed inset-x-3 top-16 z-50 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-[#719b37] bg-[#f2f8e9] px-5 py-4 text-sm font-semibold text-[#314d19] shadow-xl sm:inset-x-auto"><Trophy size={20} className="shrink-0"/><span>{saleMessage}</span><button aria-label="Dismiss sale notification" onClick={() => setSaleMessage("")} className="ml-auto"><X size={16}/></button></div>}
       {error && <div role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
-      {loading ? <div className="flex items-center gap-2 py-12 text-sm"><LoaderCircle className="animate-spin" size={16}/>Restoring your auction session…</div> : !saved ? <div className="rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] p-6">Your session could not be restored. <Link className="underline" href="/room">Return to the room</Link>.</div> : !room ? <div className="py-10 text-sm text-[#77766e]">Loading shared auction state…</div> : room.status === "completed" ? <section className="rounded-2xl border border-green-300 bg-green-50 p-8 text-green-900"><h1 className="font-serif text-3xl">Auction complete</h1><p className="mt-2">Every lot has been settled.</p><button onClick={() => setShowSquad(true)} className="mt-5 rounded-lg bg-green-800 px-4 py-3 text-sm font-semibold text-white">Review my squad ({squad.length})</button></section> : room.status !== "live" ? <section className="rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] p-8"><h1 className="font-serif text-2xl">Waiting for the auction</h1><p className="mt-2 text-sm text-[#77766e]">The room is currently {room.status}. The floor will update automatically.</p><Link href="/room" className="mt-4 inline-block underline">Back to lobby</Link></section> : <section>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#77766e]">ROOM / {room.name.toUpperCase()}</p><h1 className="mt-1 font-serif text-3xl sm:text-4xl">Auction Floor</h1></div><div className="rounded-full border border-[#d8d5ca] bg-[#fbfaf6] px-4 py-2 text-xs text-[#77766e]"><ShieldCheck size={14} className="mr-2 inline text-[#719b37]"/>Private squad access</div></div>
+      {loading ? <div className="flex items-center gap-2 py-12 text-sm"><LoaderCircle className="animate-spin" size={16}/>Restoring your auction session…</div> : !saved ? <div className="rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] p-6">Your session could not be restored. <Link className="underline" href="/room">Return to the room</Link>.</div> : !room ? <div className="py-10 text-sm text-[#77766e]">Loading shared auction state…</div> : room.status === "completed" ? <section className="rounded-2xl border border-green-300 bg-green-50 p-8 text-green-900"><h1 className="font-serif text-3xl">Auction complete</h1><p className="mt-2">This auction has ended. Review your squad and final purchases.</p><button onClick={() => setShowSquad(true)} className="mt-5 rounded-lg bg-green-800 px-4 py-3 text-sm font-semibold text-white">Review my squad ({squad.length})</button></section> : room.status !== "live" ? <section className="rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] p-8"><h1 className="font-serif text-2xl">Waiting for the auction</h1><p className="mt-2 text-sm text-[#77766e]">The room is currently {room.status}. The floor will update automatically.</p><Link href="/room" className="mt-4 inline-block underline">Back to lobby</Link></section> : <section>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#77766e]">ROOM / {room.name.toUpperCase()}</p><h1 className="mt-1 font-serif text-3xl sm:text-4xl">Auction Floor</h1></div><div className="flex flex-wrap items-center gap-2">{saved.role === "host" && <button onClick={() => void endAuction()} disabled={endingAuction} className="rounded-full border border-[#9d321c] bg-[#9d321c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{endingAuction ? "Ending auction…" : "End auction"}</button>}<div className="rounded-full border border-[#d8d5ca] bg-[#fbfaf6] px-4 py-2 text-xs text-[#77766e]"><ShieldCheck size={14} className="mr-2 inline text-[#719b37]"/>Private squad access</div></div></div>
         {activeLot ? <div className="grid items-start gap-4 xl:grid-cols-[minmax(230px,1fr)_minmax(420px,1.65fr)_minmax(230px,1fr)]">
           {memberships.length ? renderTeamCard(memberships[0], 0) : <div/>}
           <section className="min-w-0 overflow-hidden rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] shadow-sm">
