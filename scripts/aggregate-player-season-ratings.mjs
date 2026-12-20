@@ -10,16 +10,19 @@ const WRITE_BATCH_SIZE = 100;
 const SOURCE = "api_football_minutes_weighted_v1";
 
 function envFileValue(raw, key) {
-  const line = raw.split(/\\r?\\n/).find((entry) => {
-    const trimmed = entry.trim().replace(/^export\\s+/, "");
-    return trimmed.startsWith(key + "=") || trimmed.startsWith(key + " =");
-  });
-  if (!line) return null;
-  let value = line.trim().replace(/^export\\s+/, "").slice(key.length).replace(/^\\s*=\\s*/, "").trim();
-  if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-    value = value.slice(1, -1);
+  for (let line of raw.split("\n")) {
+    if (line.endsWith("\r")) line = line.slice(0, -1);
+    line = line.trim();
+    if (line.startsWith("export ")) line = line.slice(7).trim();
+    const equals = line.indexOf("=");
+    if (equals < 0 || line.slice(0, equals).trim() !== key) continue;
+    let value = line.slice(equals + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+      value = value.slice(1, -1);
+    }
+    return value || null;
   }
-  return value || null;
+  return null;
 }
 
 async function loadEnvLocal() {
@@ -62,7 +65,8 @@ function chunks(rows, size) {
 
 async function main() {
   await loadEnvLocal();
-  const base = requiredEnv("SUPABASE_URL").replace(/\\/+$/, "");
+  let base = requiredEnv("SUPABASE_URL");
+  while (base.endsWith("/")) base = base.slice(0, -1);
   const key = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
   if (!base.startsWith("https://")) throw new Error("SUPABASE_URL must be an HTTPS project URL.");
   if (key.startsWith("sb_publishable_")) throw new Error("A publishable key cannot read/write this import; use a server-side service-role/secret key.");
