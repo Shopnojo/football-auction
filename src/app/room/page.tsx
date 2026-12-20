@@ -114,7 +114,7 @@ export default function SharedRoomPage() {
     setLots(lotRows);
     setActivePlayer(activePlayerRows[0] ?? null);
     setRecentBids(bidRows);
-    setRemainingSeconds(activeLot?.ends_at ? Math.max(0, Math.ceil((new Date(activeLot.ends_at).getTime() - Date.now()) / 1000)) : 0);
+    setRemainingSeconds(roomRows[0].status === "countdown" && roomRows[0].countdown_ends_at ? Math.max(0, Math.ceil((new Date(roomRows[0].countdown_ends_at).getTime() - Date.now()) / 1000)) : activeLot?.ends_at ? Math.max(0, Math.ceil((new Date(activeLot.ends_at).getTime() - Date.now()) / 1000)) : 0);
   }, [roomId, displayName]);
 
   useEffect(() => {
