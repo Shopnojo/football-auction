@@ -2,18 +2,26 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { LoaderCircle, Gavel, Users, Trophy, X, ShieldCheck } from "lucide-react";
+import { LoaderCircle, Gavel, Users, Trophy, X, ShieldCheck, Download } from "lucide-react";
 import { callRoomRpc, ensureAnonymousSession, selectRoomRows } from "@/lib/supabase-rest";
 
 type SavedSession = { roomId: string; membershipId: string; role: "host" | "member"; displayName: string; inviteToken?: string };
 type Room = { id: string; name: string; status: string; manager_count: number; purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number; next_lot_at: string | null };
 type Membership = { id: string; room_id: string; participant_id: string; team_name: string; slot_number: number; remaining_purse_millions: number; squad_count: number };
 type Lot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; ends_at: string | null; closed_at: string | null };
-type Player = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null };
+type Player = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null };
 type Bid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };
 type Sale = { id: string; player_id: string; player_name: string; team_name: string; sale_price_millions: number; sold_at: string };
-type SquadPlayer = { id: string; full_name: string; age: number | null; position: string | null; photo_url: string | null; sale_price_millions: number };
+type SquadPlayer = { id: string; full_name: string; age: number | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null; sale_price_millions: number };
 
+const positionGroup = (position: string | null) => {
+  const p = (position ?? "").toUpperCase();
+  if (p === "GK" || p.includes("GOALKEEPER")) return "GK";
+  if (["DEF","DF","CB","LB","RB","LWB","RWB"].includes(p) || p.includes("DEF")) return "DEF";
+  if (["MID","MF","CM","CDM","CAM","LM","RM"].includes(p) || p.includes("MID")) return "MID";
+  return "FWD";
+};
+const positionOrder = (position: string | null) => ["GK","DEF","MID","FWD"].indexOf(positionGroup(position));
 const SESSION_KEY = "draftledger.room.session.v1";
 const money = (n: number) => "£" + Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + "M";
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "FC";
@@ -69,11 +77,11 @@ export default function AuctionFloorPage() {
     const active = lotRows.find(lot => lot.status === "active") ?? null;
     const nextQueued = lotRows.find(lot => lot.status === "queued") ?? null;
     const [players, bidRows, saleRows, latestSale, nextPlayers] = await Promise.all([
-      active ? selectRoomRows<Player>("football_players", { id: `eq.${active.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url" }, saved.displayName) : Promise.resolve([] as Player[]),
+      active ? selectRoomRows<Player>("player_catalogue_with_rating", { id: `eq.${active.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url,five_season_average_rating,rating_seasons_available" }, saved.displayName) : Promise.resolve([] as Player[]),
       active ? selectRoomRows<Bid>("auction_bids", { lot_id: `eq.${active.id}`, select: "id,membership_id,amount_millions,placed_at,accepted", order: "placed_at.desc", limit: "30" }, saved.displayName) : Promise.resolve([] as Bid[]),
       selectRoomRows<Sale>("auction_sales", { buyer_membership_id: `eq.${saved.membershipId}`, select: "id,player_id,sale_price_millions,sold_at,buyer_membership_id", order: "sold_at.desc", limit: "100" }, saved.displayName),
       callRoomRpc<Sale | null>("get_latest_auction_sale", { p_room_id: saved.roomId }, saved.displayName),
-      !active && nextQueued ? selectRoomRows<Player>("football_players", { id: `eq.${nextQueued.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url" }, saved.displayName) : Promise.resolve([] as Player[]),
+      !active && nextQueued ? selectRoomRows<Player>("player_catalogue_with_rating", { id: `eq.${nextQueued.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url,five_season_average_rating,rating_seasons_available" }, saved.displayName) : Promise.resolve([] as Player[]),
     ]);
 
     if (seenBidIds.current === null) seenBidIds.current = new Set(bidRows.map(b => b.id));
@@ -98,9 +106,9 @@ export default function AuctionFloorPage() {
       lastSaleId.current = latestSale.id;
     }
     const salePlayerIds = saleRows.map(s => s.player_id);
-    const squadPlayers = salePlayerIds.length ? await selectRoomRows<Player>("football_players", { id: `in.(${salePlayerIds.join(",")})`, select: "id,full_name,age,position,photo_url" }, saved.displayName) : [];
+    const squadPlayers = salePlayerIds.length ? await selectRoomRows<Player>("player_catalogue_with_rating", { id: `in.(${salePlayerIds.join(",")})`, select: "id,full_name,age,position,photo_url,five_season_average_rating,rating_seasons_available" }, saved.displayName) : [];
     const priceByPlayer = new Map(saleRows.map(s => [s.player_id, Number(s.sale_price_millions)]));
-    setSquad(squadPlayers.map(p => ({ ...p, sale_price_millions: priceByPlayer.get(p.id) ?? 0 })).sort((a,b) => a.full_name.localeCompare(b.full_name)));
+    setSquad(squadPlayers.map(p => ({ ...p, sale_price_millions: priceByPlayer.get(p.id) ?? 0 })).sort((a,b) => positionOrder(a.position)-positionOrder(b.position) || a.full_name.localeCompare(b.full_name)));
     setRoom(rooms[0]); setMemberships(members); setLots(lotRows); setPlayer(players[0] ?? null); setNextPlayer(nextPlayers[0] ?? null); setBids(bidRows);
     setRemaining(active?.ends_at ? Math.max(0, Math.ceil((new Date(active.ends_at).getTime() - Date.now()) / 1000)) : 0);
     setTransitionRemaining(rooms[0].next_lot_at ? Math.max(0, Math.ceil((new Date(rooms[0].next_lot_at).getTime() - Date.now()) / 1000)) : 0);
