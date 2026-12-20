@@ -163,47 +163,55 @@ async function main() {
   if (MAX_REQUESTS) console.log("Maximum new requests this run: " + MAX_REQUESTS);
 
   const leagueEntries = [...TARGET_LEAGUES.entries()];
-  // Optional quota-first mode: finish the underfilled secondary leagues before
-  // spending new requests on the five major leagues. Brazil is already at quota
-  // in the current catalogue, so it is deliberately last in this mode.
+  // In priority mode, process each league group completely before moving to
+  // the next group. This prevents page-major interleaving from touching the
+  // big five before the underfilled secondary leagues have been exhausted.
   const smallLeagueIds = [144, 94, 128, 40];
   const majorLeagueIds = [39, 78, 140, 135, 61];
-  const priorityLeagueIds = SMALL_POOLS_FIRST
+  const leagueById = new Map(leagueEntries);
+  const orderedIds = SMALL_POOLS_FIRST
     ? [...smallLeagueIds, ...majorLeagueIds, 71]
     : leagueEntries.map(([leagueId]) => leagueId);
-  const leagueById = new Map(leagueEntries);
-  const orderedLeagueEntries = priorityLeagueIds
+  const orderedEntries = orderedIds
     .filter((leagueId) => leagueById.has(leagueId))
     .map((leagueId) => [leagueId, leagueById.get(leagueId)]);
-  const combinations = orderedLeagueEntries.flatMap(([leagueId, league]) =>
-    SEASONS.map((season) => ({ leagueId, league, season }))
-  );
+  const groups = SMALL_POOLS_FIRST
+    ? [orderedEntries.slice(0, smallLeagueIds.length), orderedEntries.slice(smallLeagueIds.length, smallLeagueIds.length + majorLeagueIds.length), orderedEntries.slice(smallLeagueIds.length + majorLeagueIds.length)]
+    : [orderedEntries];
   if (SMALL_POOLS_FIRST) {
-    console.log("Priority mode: underfilled secondary leagues first (Belgium, Portugal, Argentina, Championship), then the big five; Brazil last.");
+    console.log("Priority mode: exhaust Belgium, Portugal, Argentina and Championship first; then the big five; Brazil last.");
   }
-  // Page-major order spreads small request budgets across all league-season combinations.
-  outer: for(let page=1;page<=100;page++){
-    let anyPageCouldExist=false;
-    for(const combo of combinations){
-      const first=await readPage(combo.leagueId,combo.season,1);
-      if(page>1&&!first) continue;
-      const total=first?Number(first.paging?.total||1):null;
-      if(total!==null&&page>total) continue;
-      anyPageCouldExist=true;
-      if(await readPage(combo.leagueId,combo.season,page)) continue;
-      if(MAX_REQUESTS!==null&&requestsThisRun>=MAX_REQUESTS){stoppedAtLimit=true;break outer;}
-      try{
-        const data=await fetchPage(apiKey,combo.leagueId,combo.season,page);
-        await savePage(combo.leagueId,combo.season,page,data);
-        requestsThisRun++;
-        console.log(combo.league.name+" "+combo.season+" page "+page+"/"+Number(data.paging?.total||1)+" cached ("+(data.response||[]).length+" player entries).");
-      }catch(error){
-        failed++;
-        console.error(combo.league.name+" "+combo.season+" page "+page+" failed: "+(error instanceof Error?error.message:String(error)));
+
+  outer: for (const group of groups) {
+    const combinations = group.flatMap(([leagueId, league]) =>
+      SEASONS.map((season) => ({ leagueId, league, season }))
+    );
+    for (let page = 1; page <= 100; page++) {
+      let anyPageCouldExist = false;
+      for (const combo of combinations) {
+        const first = await readPage(combo.leagueId, combo.season, 1);
+        if (page > 1 && !first) continue;
+        const total = first ? Number(first.paging?.total || 1) : null;
+        if (total !== null && page > total) continue;
+        anyPageCouldExist = true;
+        if (await readPage(combo.leagueId, combo.season, page)) continue;
+        if (MAX_REQUESTS !== null && requestsThisRun >= MAX_REQUESTS) {
+          stoppedAtLimit = true;
+          break outer;
+        }
+        try {
+          const data = await fetchPage(apiKey, combo.leagueId, combo.season, page);
+          await savePage(combo.leagueId, combo.season, page, data);
+          requestsThisRun++;
+          console.log(combo.league.name + " " + combo.season + " page " + page + "/" + Number(data.paging?.total || 1) + " cached (" + (data.response || []).length + " player entries).");
+        } catch (error) {
+          failed++;
+          console.error(combo.league.name + " " + combo.season + " page " + page + " failed: " + (error instanceof Error ? error.message : String(error)));
+        }
+        await sleep(REQUEST_GAP_MS);
       }
-      await sleep(REQUEST_GAP_MS);
+      if (!anyPageCouldExist) break;
     }
-    if(!anyPageCouldExist) break;
   }
 
   await rebuildNormalizedOutputs();
