@@ -10,9 +10,16 @@ const WRITE_BATCH_SIZE = 100;
 const SOURCE = "api_football_minutes_weighted_v1";
 
 function envFileValue(raw, key) {
-  const match = raw.match(new RegExp("^\\s*(?:export\\s+)?"+key+"\\s*=\\s*(.*)\\s*$", "m"));
-  if (!match) return null;
-  return match[1].trim().replace(/^(['"])(.*)\\1$/, "$2");
+  const line = raw.split(/\\r?\\n/).find((entry) => {
+    const trimmed = entry.trim().replace(/^export\\s+/, "");
+    return trimmed.startsWith(key + "=") || trimmed.startsWith(key + " =");
+  });
+  if (!line) return null;
+  let value = line.trim().replace(/^export\\s+/, "").slice(key.length).replace(/^\\s*=\\s*/, "").trim();
+  if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+    value = value.slice(1, -1);
+  }
+  return value || null;
 }
 
 async function loadEnvLocal() {
@@ -55,9 +62,9 @@ function chunks(rows, size) {
 
 async function main() {
   await loadEnvLocal();
-  const base = requiredEnv("SUPABASE_URL").replace(/\\/$/, "");
+  const base = requiredEnv("SUPABASE_URL").replace(/\\/+$/, "");
   const key = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
-  if (!/^https:\\/\\//.test(base)) throw new Error("SUPABASE_URL must be an HTTPS project URL.");
+  if (!base.startsWith("https://")) throw new Error("SUPABASE_URL must be an HTTPS project URL.");
   if (key.startsWith("sb_publishable_")) throw new Error("A publishable key cannot read/write this import; use a server-side service-role/secret key.");
   if (key.startsWith("eyJ")) {
     let role = null;
@@ -78,9 +85,9 @@ async function main() {
 
   const grouped = new Map();
   for (const row of records) {
-    const key = row.player_id + ":" + row.season_year;
-    if (!grouped.has(key)) grouped.set(key, []);
-    grouped.get(key).push(row);
+    const compoundKey = row.player_id + ":" + row.season_year;
+    if (!grouped.has(compoundKey)) grouped.set(compoundKey, []);
+    grouped.get(compoundKey).push(row);
   }
 
   const now = new Date().toISOString();
@@ -123,7 +130,7 @@ async function main() {
     coverage.set(seasonYear, (coverage.get(seasonYear) ?? 0) + 1);
   }
 
-  const summary = {
+  console.log(JSON.stringify({
     mode: APPLY ? "APPLY" : "DRY RUN",
     sourceRowsRead: records.length,
     playerSeasonGroups: grouped.size,
@@ -134,8 +141,7 @@ async function main() {
     sample: ratings.slice(0, 8),
     databaseWritesPerformed: false,
     policy: "Minutes-weighted mean across imported competition records; ignores missing/invalid ratings; if no rated record has positive minutes, uses the arithmetic mean. This is a derived rating, not an official API-Football season rating.",
-  };
-  console.log(JSON.stringify(summary, null, 2));
+  }, null, 2));
   if (!APPLY) {
     console.log("Dry run only. Review the sample and counts; rerun with --apply to upsert player_season_ratings.");
     return;
@@ -148,26 +154,25 @@ async function main() {
     });
   }
 
-  const verified = [];
+  let verifiedCount = 0;
   for (const batch of chunks(ratings.map((row) => row.player_id + ":" + row.season_year), 50)) {
-    // Verify each key with a bounded OR filter to avoid gateway URL limits.
-    const orFilter = batch.map((key) => {
-      const [playerId, year] = key.split(":");
+    const orFilter = batch.map((compoundKey) => {
+      const [playerId, year] = compoundKey.split(":");
       return "and(player_id.eq." + playerId + ",season_year.eq." + year + ")";
     }).join(",");
     const found = await request(base, key, "player_season_ratings", {
       query: "?select=player_id,season_year,season_rating&or=(" + encodeURIComponent(orFilter) + ")",
     });
-    verified.push(...found);
+    verifiedCount += found.length;
   }
 
   console.log(JSON.stringify({
     mode: "APPLIED",
     expectedRatingRows: ratings.length,
-    verifiedRatingRows: verified.length,
+    verifiedRatingRows: verifiedCount,
     rowsBySeason: Object.fromEntries([...coverage.entries()].sort(([a], [b]) => a - b)),
   }, null, 2));
-  if (verified.length !== ratings.length) throw new Error("Post-write verification count did not match expected player-season ratings.");
+  if (verifiedCount !== ratings.length) throw new Error("Post-write verification count did not match expected player-season ratings.");
 }
 
 main().catch((error) => {
