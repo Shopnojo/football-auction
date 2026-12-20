@@ -170,6 +170,51 @@ export default function AuctionFloorPage() {
       .finally(() => { advanceInFlight.current = false; });
   }, [saved, room?.status, room?.next_lot_at, activeLot?.id, transitionRemaining, refresh]);
 
+  function downloadSquadPng() {
+    if (!saved || !room) return;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) { setError("Your browser could not create the squad image."); return; }
+    const groups = ["GK", "DEF", "MID", "FWD"];
+    const rows = groups.map(group => ({ group, players: squad.filter(p => positionGroup(p.position) === group) }));
+    const width = 1200;
+    const rowHeight = 76;
+    const headerHeight = 220;
+    const groupHeights = rows.map(row => 56 + Math.max(1, row.players.length) * rowHeight);
+    const height = headerHeight + groupHeights.reduce((a,b)=>a+b,0) + 60;
+    canvas.width = width; canvas.height = height;
+    ctx.fillStyle = "#e9e8e2"; ctx.fillRect(0,0,width,height);
+    ctx.fillStyle = "#fbfaf6"; ctx.fillRect(36,36,width-72,height-72);
+    ctx.fillStyle = "#9d321c"; ctx.fillRect(36,36,10,height-72);
+    ctx.fillStyle = "#20221e"; ctx.font = "bold 20px Arial"; ctx.fillText("DRAFTLEDGER",76,82);
+    const teamName = memberships.find(m => m.id === saved.membershipId)?.team_name ?? "My Squad";
+    ctx.font = "bold 42px Georgia"; ctx.fillText(teamName,76,145);
+    ctx.fillStyle = "#77766e"; ctx.font = "22px Arial"; ctx.fillText("AUCTION SQUAD  ·  " + squad.length + "/" + room.squad_size + " PLAYERS",76,185);
+    let y = headerHeight;
+    for (const row of rows) {
+      ctx.fillStyle = "#9d321c"; ctx.font = "bold 22px Arial"; ctx.fillText(row.group,76,y+25);
+      ctx.fillStyle = "#dedbd2"; ctx.fillRect(76,y+38,width-152,2);
+      y += 48;
+      if (!row.players.length) {
+        ctx.fillStyle = "#89867c"; ctx.font = "20px Arial"; ctx.fillText("No players yet",88,y+28); y += rowHeight;
+      } else {
+        for (const p of row.players) {
+          ctx.fillStyle = "#f0eee7"; ctx.fillRect(76,y,width-152,62);
+          ctx.fillStyle = "#20221e"; ctx.font = "bold 22px Arial"; ctx.fillText(p.full_name,94,y+27);
+          ctx.fillStyle = "#77766e"; ctx.font = "17px Arial";
+          const meta = [p.position ?? "Position unavailable", p.age ? "Age " + p.age : "", p.five_season_average_rating != null ? "Rating " + Number(p.five_season_average_rating).toFixed(2)+"/10" : "Rating unavailable"].filter(Boolean).join("  ·  ");
+          ctx.fillText(meta,94,y+50);
+          ctx.textAlign = "right"; ctx.fillStyle = "#20221e"; ctx.font = "bold 20px Arial"; ctx.fillText(money(p.sale_price_millions),width-94,y+38); ctx.textAlign = "left";
+          y += rowHeight;
+        }
+      }
+      y += 8;
+    }
+    const link = document.createElement("a");
+    link.download = teamName.toLowerCase().replace(/[^a-z0-9]+/g,"-") + "-squad.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
   async function endAuction() {
     if (!saved || saved.role !== "host" || endingAuction) return;
     if (!window.confirm("End the auction for everyone now? Unsold and queued players will not be auctioned.")) return;
