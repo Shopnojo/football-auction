@@ -81,7 +81,23 @@ async function main() {
     throw new Error("Safe import halted: " + missingTeamIds + " competition records have no providerTeamId. The current database unique key cannot guarantee idempotency for NULL team IDs. Resolve these records or implement a fingerprint-based database constraint before importing.");
   }
 
-  const profileRows = profiles.map((p) => ({
+  // Populate current catalogue metadata from each player's most recent eligible
+  // competition record. Records are staged for seasons 2022–2024; this is the
+  // most recent league/team represented in the imported dataset, not a claim
+  // that the player still plays there today.
+  const latestRecordByPlayer = new Map();
+  for (const record of dedupedRecords) {
+    const previous = latestRecordByPlayer.get(record.providerPlayerId);
+    if (!previous || Number(record.seasonYear) > Number(previous.seasonYear)
+      || (Number(record.seasonYear) === Number(previous.seasonYear)
+        && Number(record.leagueStrength ?? 0) > Number(previous.leagueStrength ?? 0))) {
+      latestRecordByPlayer.set(record.providerPlayerId, record);
+    }
+  }
+
+  const profileRows = profiles.map((p) => {
+    const latest = latestRecordByPlayer.get(p.providerPlayerId);
+    return ({
     api_provider: "api-football",
     provider_player_id: p.providerPlayerId,
     full_name: p.fullName,
@@ -95,14 +111,15 @@ async function main() {
     photo_url: p.photoUrl ?? null,
     position: p.position ?? null,
     position_detail: p.positionDetail ?? null,
-    current_team_provider_id: null,
-    current_team_name: null,
-    current_league_provider_id: null,
-    current_league_name: null,
-    current_league_strength: null,
+    current_team_provider_id: latest?.providerTeamId ?? null,
+    current_team_name: latest?.teamName ?? null,
+    current_league_provider_id: latest?.providerLeagueId ?? null,
+    current_league_name: latest?.leagueName ?? null,
+    current_league_strength: latest?.leagueStrength ?? null,
     is_active: true,
     last_synced_at: new Date().toISOString(),
-  }));
+  });
+  });
   if (profileRows.some((p) => !p.full_name || !p.provider_player_id)) {
     throw new Error("One or more player profiles lack required identity fields.");
   }
