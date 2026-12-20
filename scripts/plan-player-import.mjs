@@ -22,6 +22,8 @@ function isPositiveSafeId(value) {
 async function main() {
   const profiles = await readNdjson("players.ndjson");
   const records = await readNdjson("competition-records.ndjson");
+  let selection = null;
+  try { selection = JSON.parse(await readFile(path.join(OUTPUT, "selection-report.json"), "utf8")); } catch { /* report is required before approval below */ }
   const errors = [];
   const warnings = [];
   const profileIds = new Set();
@@ -103,6 +105,7 @@ async function main() {
         reason: "Annual aggregation strategy has not been approved."
       }
     },
+    selection: selection ?? { complete: false, note: "No selection report found; run the staging importer first." },
     validation: {
       errors,
       warnings,
@@ -112,7 +115,7 @@ async function main() {
       uniqueStagedRecordIdentities: recordKeys.size,
       missingTeamIdRecords: missingTeamIds,
       missingRatingRecords: missingRatings,
-      readyForDatabaseWrites: errors.length === 0 && warnings.length === 0
+      readyForDatabaseWrites: errors.length === 0 && warnings.length === 0 && selection?.complete === true
     }
   };
 
@@ -121,11 +124,13 @@ async function main() {
   console.log("=== DraftLedger database import plan (dry run) ===");
   console.log("Player profiles mapped: " + profiles.length + " -> public.football_players");
   console.log("Competition records mapped: " + records.length + " -> public.player_competition_stats");
+  console.log("Curated selection: " + (selection ? selection.selectedPlayers + "/" + selection.targetPlayers + " players; complete=" + selection.complete : "missing selection report"));
   console.log("Annual ratings: BLOCKED until aggregation policy is approved");
   console.log("Rows missing team IDs: " + missingTeamIds);
   console.log("Rows missing ratings (kept as null): " + missingRatings);
   console.log("Errors: " + errors.length + "; warnings: " + warnings.length);
   console.log("Report: .cache/player-import/output/database-import-plan.json");
+  if (selection?.complete !== true) console.log("Import readiness: BLOCKED until all league quotas are filled.");
   console.log("No Supabase connection or database writes were attempted.");
 
   for (const warning of warnings.slice(0, 30)) console.warn("WARNING: " + warning);
