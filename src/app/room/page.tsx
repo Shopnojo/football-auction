@@ -198,7 +198,7 @@ export default function SharedRoomPage() {
     try {
       if (!displayName.trim() || !teamName.trim()) throw new Error("Enter your display name and team name.");
       const token = tokenFromInput(inviteInput || inviteToken);
-      if (!/^[0-9a-f]{64}$/i.test(token)) throw new Error("Paste a valid DraftLedger invitation link.");
+      if (!/^(?:[0-9a-f]{32}|[0-9a-f]{64})$/i.test(token)) throw new Error("Paste a valid DraftLedger invitation link or invitation token.");
       await ensureAnonymousSession(displayName);
       const tokenHash = await sha256Hex(token.toLowerCase());
       const result = await callRoomRpc<RoomActionResult>("join_auction_room", {
