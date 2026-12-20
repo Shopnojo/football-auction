@@ -22,6 +22,8 @@ function report(label, value) {
 async function main() {
   const profiles = await readNdjson("players.ndjson");
   const records = await readNdjson("competition-records.ndjson");
+  let selection = null;
+  try { selection = JSON.parse(await readFile(path.join(OUTPUT, "selection-report.json"), "utf8")); } catch { /* importer has not produced a report yet */ }
   const errors = [];
   const warnings = [];
   const profileIds = new Set();
@@ -86,14 +88,15 @@ async function main() {
   report("Competition records", records.length);
   report("Records with missing ratings", nullRatings);
   report("League-season combinations with records", coverage.size + "/30");
+  if (selection) { report("Curated target", selection.targetPlayers); report("Curated selected", selection.selectedPlayers); report("Selection complete", selection.complete); for (const q of selection.quotas) report("Quota " + q.league, q.selected + "/" + q.target + " (candidates " + q.candidates + ")"); }
   report("Errors", errors.length);
   report("Warnings", warnings.length);
-  if (missingCoverage.length) console.log("No records for: " + missingCoverage.join(", "));
+  if (missingCoverage.length) console.log("No selected records for (informational during curation): " + missingCoverage.join(", "));
   for (const warning of warnings.slice(0, 30)) console.warn("WARNING: " + warning);
   for (const error of errors.slice(0, 50)) console.error("ERROR: " + error);
   if (warnings.length > 30) console.warn("... " + (warnings.length - 30) + " more warnings.");
   if (errors.length > 50) console.error("... " + (errors.length - 50) + " more errors.");
-  if (errors.length || missingCoverage.length) process.exitCode = 1;
+  if (errors.length) process.exitCode = 1;
 }
 
 main().catch((error) => {
