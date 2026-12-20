@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, LoaderCircle, Play, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { callRoomRpc, ensureAnonymousSession, randomInviteToken, selectRoomRows, sha256Hex } from "@/lib/supabase-rest";
@@ -47,6 +47,7 @@ export default function SharedRoomPage() {
   const [bidAmount, setBidAmount] = useState("");
   const [bidBusy, setBidBusy] = useState(false);
   const [busy, setBusy] = useState(false);
+  const autoStartRequested = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
@@ -276,6 +277,16 @@ export default function SharedRoomPage() {
     const timerId = window.setInterval(tick, 250);
     return () => window.clearInterval(timerId);
   }, [room?.status, room?.countdown_ends_at, activeLot?.id, activeLot?.ends_at]);
+
+  useEffect(() => {
+    if (room?.status !== "countdown") {
+      autoStartRequested.current = false;
+      return;
+    }
+    if (myRole !== "host" || remainingSeconds > 0 || busy || autoStartRequested.current) return;
+    autoStartRequested.current = true;
+    void startAuction();
+  }, [room?.status, myRole, remainingSeconds, busy, roomId]);
 
   useEffect(() => {
     if (room?.status !== "live" || !activeLot || remainingSeconds > 0) return;
