@@ -126,8 +126,20 @@ async function main() {
   const base = requiredEnv("SUPABASE_URL").replace(/\/$/, "");
   const key = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
   if (!/^https:\/\//.test(base)) throw new Error("SUPABASE_URL must be an HTTPS project URL.");
-  if (key.startsWith("sb_publishable_") || key.startsWith("eyJ")) {
-    throw new Error("Use a server-side Supabase service-role/secret key, never a publishable/anon key.");
+  if (key.startsWith("sb_publishable_")) {
+    throw new Error("Use a server-side Supabase secret/service-role key, never a publishable key.");
+  }
+  if (key.startsWith("eyJ")) {
+    let role = null;
+    try {
+      const payload = key.split(".")[1];
+      role = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")).role ?? null;
+    } catch {
+      throw new Error("Could not validate the role claim in the supplied JWT key.");
+    }
+    if (role !== "service_role") {
+      throw new Error("The supplied JWT is not a service_role key. Use a server-side service-role/secret key.");
+    }
   }
 
   // Upsert profiles first, keyed by the provider's stable player ID.
