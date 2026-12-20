@@ -269,7 +269,8 @@ export default function SharedRoomPage() {
   const participantById = useMemo(() => new Map<string, Participant>(participants.map((participant) => [participant.id, participant] as const)), [participants]);
 
   useEffect(() => {
-    if (room?.status === "countdown" && room.countdown_ends_at) { const tick = () => setRemainingSeconds(Math.max(0, Math.ceil((new Date(room.countdown_ends_at as string).getTime() - Date.now()) / 1000))); tick(); const timerId = window.setInterval(tick, 250); return () => window.clearInterval(timerId); }\n    if (room?.status !== "live" || !activeLot?.ends_at) return;
+    if (room?.status === "countdown" && room.countdown_ends_at) { const tick = () => setRemainingSeconds(Math.max(0, Math.ceil((new Date(room.countdown_ends_at as string).getTime() - Date.now()) / 1000))); tick(); const timerId = window.setInterval(tick, 250); return () => window.clearInterval(timerId); }
+    if (room?.status !== "live" || !activeLot?.ends_at) return;
     const tick = () => setRemainingSeconds(Math.max(0, Math.ceil((new Date(activeLot.ends_at as string).getTime() - Date.now()) / 1000)));
     tick();
     const timerId = window.setInterval(tick, 250);
