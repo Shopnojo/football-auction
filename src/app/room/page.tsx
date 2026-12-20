@@ -29,7 +29,7 @@ export default function SharedRoomPage() {
   const [roomName, setRoomName] = useState("DraftLedger Auction");
   const [managerCount, setManagerCount] = useState(2);
   const [purse, setPurse] = useState(500);
-  const [squadSize, setSquadSize] = useState(20);
+  const [squadSize, setSquadSize] = useState(25);
   const [timer, setTimer] = useState(30);
   const [increment, setIncrement] = useState(0.5);
   const [inviteInput, setInviteInput] = useState("");
