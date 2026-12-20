@@ -43,6 +43,7 @@ export default function SharedRoomPage() {
   const [activePlayer, setActivePlayer] = useState<AuctionPlayer | null>(null);
   const [recentBids, setRecentBids] = useState<AuctionBid[]>([]);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [settlementRetry, setSettlementRetry] = useState(0);
   const [bidAmount, setBidAmount] = useState("");
   const [bidBusy, setBidBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -283,12 +284,15 @@ export default function SharedRoomPage() {
         await callRoomRpc("settle_auction_lot", { p_lot_id: activeLot.id }, displayName || "Manager");
         if (!cancelled) await refreshRoom();
       } catch (cause) {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not settle the expired lot.");
+        if (!cancelled) {
+          setError(cause instanceof Error ? cause.message : "Could not settle the expired lot.");
+          window.setTimeout(() => { if (!cancelled) setSettlementRetry((attempt) => attempt + 1); }, 1500);
+        }
       }
     };
     void settle();
     return () => { cancelled = true; };
-  }, [room?.status, activeLot?.id, remainingSeconds, displayName, refreshRoom]);
+  }, [room?.status, activeLot?.id, remainingSeconds, displayName, refreshRoom, settlementRetry]);
 
   return (
     <main className="min-h-screen bg-[#e9e8e2] px-4 py-8 text-[#20221e] sm:px-8">
@@ -343,7 +347,7 @@ export default function SharedRoomPage() {
             </div>
             {inviteUrl && myRole === "host" && <label className="mb-6 grid gap-2 text-xs text-[#77766e]">Invitation link<input readOnly value={inviteUrl} onFocus={e=>e.currentTarget.select()} className="w-full rounded border border-[#d8d5ca] bg-white px-3 py-3 font-mono text-xs text-[#20221e]"/></label>}
             <div role="status" className={`mb-5 rounded border px-4 py-3 text-sm ${room.status === "live" ? "border-green-300 bg-green-50 text-green-900" : "border-[#d8d5ca] bg-[#f2f0e9] text-[#77766e]"}`}>
-              <strong>{room.status === "live" ? "AUCTION STARTED" : "LOBBY OPEN"}</strong>
+              <strong>{room.status === "live" ? "AUCTION LIVE" : room.status === "completed" ? "AUCTION COMPLETED" : room.status === "cancelled" ? "AUCTION CANCELLED" : room.status === "paused" ? "AUCTION PAUSED" : "LOBBY OPEN"}</strong>
               <p className="mt-1">{room.status === "live" ? "The shared auction floor is active. Bids, lot deadlines and settlement are stored in Supabase." : myRole === "host" ? `${memberships.length} of ${room.manager_count} managers joined. Fill every slot to enable Start Auction.` : "Waiting for the host to start the auction."}</p>
             </div>
             <div className="mb-6 grid gap-3 sm:grid-cols-3">
@@ -384,7 +388,8 @@ export default function SharedRoomPage() {
                 <div className="mt-6"><h3 className="mb-2 font-serif text-lg">Recent bids</h3>{recentBids.length ? <ol className="grid gap-2">{recentBids.map((bid) => <li key={bid.id} className="flex justify-between rounded border border-[#e4e1d8] px-3 py-2 text-sm"><span>{memberships.find((membership) => membership.id === bid.membership_id)?.team_name ?? "Manager"}{activeLot.current_bidder_membership_id === bid.membership_id && Number(activeLot.current_bid_millions) === Number(bid.amount_millions) ? " · Leading" : ""}</span><strong>{money(Number(bid.amount_millions))}</strong></li>)}</ol> : <p className="text-sm text-[#77766e]">No bids yet. Opening price: {money(Number(activeLot.starting_price_millions))}.</p>}</div>
               </section>
             )}
-            {room.status === "live" && !activeLot && <div className="mt-6 rounded border border-[#d8d5ca] bg-[#f2f0e9] p-5"><strong>{room.status === "completed" ? "Auction complete" : "Preparing next lot…"}</strong><p className="mt-1 text-sm text-[#77766e]">The database is advancing the shared auction queue.</p></div>}
+            {room.status === "live" && !activeLot && <div className="mt-6 rounded border border-[#d8d5ca] bg-[#f2f0e9] p-5"><strong>Preparing next lot…</strong><p className="mt-1 text-sm text-[#77766e]">The database is advancing the shared auction queue.</p></div>}
+            {room.status === "completed" && <div className="mt-6 rounded border border-green-300 bg-green-50 p-5 text-green-900"><strong>Auction complete</strong><p className="mt-1 text-sm">Every lot in this room has been settled.</p></div>}
             <div className="mt-6 rounded border border-[#d8d5ca] bg-[#f2f0e9] p-4 text-sm"><strong className="block">Shared auction state</strong><p className="mt-1 text-[#77766e]">This floor reads the active lot and recent bids from Supabase. The server validates each bid and settles expired lots transactionally; all connected managers refresh the same persisted state.</p></div>
             {currentMembership && <p className="mt-4 text-xs text-[#77766e]">You are in slot {currentMembership.slot_number} · {currentMembership.team_name}.</p>}
           </section>
