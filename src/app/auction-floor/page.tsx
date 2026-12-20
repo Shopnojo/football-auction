@@ -24,6 +24,7 @@ export default function AuctionFloorPage() {
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [lots, setLots] = useState<Lot[]>([]);
   const [player, setPlayer] = useState<Player | null>(null);
+  const [nextPlayer, setNextPlayer] = useState<Player | null>(null);
   const [bids, setBids] = useState<Bid[]>([]);
   const [squad, setSquad] = useState<SquadPlayer[]>([]);
   const [remaining, setRemaining] = useState(0);
@@ -65,11 +66,13 @@ export default function AuctionFloorPage() {
       selectRoomRows<Lot>("auction_lots", { room_id: `eq.${saved.roomId}`, select: "id,room_id,player_id,lot_number,status,starting_price_millions,current_bid_millions,current_bidder_membership_id,ends_at,closed_at", order: "lot_number.asc", limit: "2000" }, saved.displayName),
     ]);
     const active = lotRows.find(lot => lot.status === "active") ?? null;
-    const [players, bidRows, saleRows, latestSale] = await Promise.all([
+    const nextQueued = lotRows.find(lot => lot.status === "queued") ?? null;
+    const [players, bidRows, saleRows, latestSale, nextPlayers] = await Promise.all([
       active ? selectRoomRows<Player>("football_players", { id: `eq.${active.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url" }, saved.displayName) : Promise.resolve([] as Player[]),
       active ? selectRoomRows<Bid>("auction_bids", { lot_id: `eq.${active.id}`, select: "id,membership_id,amount_millions,placed_at,accepted", order: "placed_at.desc", limit: "30" }, saved.displayName) : Promise.resolve([] as Bid[]),
       selectRoomRows<Sale>("auction_sales", { buyer_membership_id: `eq.${saved.membershipId}`, select: "id,player_id,sale_price_millions,sold_at,buyer_membership_id", order: "sold_at.desc", limit: "100" }, saved.displayName),
       callRoomRpc<Sale | null>("get_latest_auction_sale", { p_room_id: saved.roomId }, saved.displayName),
+      !active && nextQueued ? selectRoomRows<Player>("football_players", { id: `eq.${nextQueued.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url" }, saved.displayName) : Promise.resolve([] as Player[]),
     ]);
 
     if (seenBidIds.current === null) seenBidIds.current = new Set(bidRows.map(b => b.id));
@@ -97,7 +100,7 @@ export default function AuctionFloorPage() {
     const squadPlayers = salePlayerIds.length ? await selectRoomRows<Player>("football_players", { id: `in.(${salePlayerIds.join(",")})`, select: "id,full_name,age,position,photo_url" }, saved.displayName) : [];
     const priceByPlayer = new Map(saleRows.map(s => [s.player_id, Number(s.sale_price_millions)]));
     setSquad(squadPlayers.map(p => ({ ...p, sale_price_millions: priceByPlayer.get(p.id) ?? 0 })).sort((a,b) => a.full_name.localeCompare(b.full_name)));
-    setRoom(rooms[0]); setMemberships(members); setLots(lotRows); setPlayer(players[0] ?? null); setBids(bidRows);
+    setRoom(rooms[0]); setMemberships(members); setLots(lotRows); setPlayer(players[0] ?? null); setNextPlayer(nextPlayers[0] ?? null); setBids(bidRows);
     setRemaining(active?.ends_at ? Math.max(0, Math.ceil((new Date(active.ends_at).getTime() - Date.now()) / 1000)) : 0);
     setTransitionRemaining(rooms[0].next_lot_at ? Math.max(0, Math.ceil((new Date(rooms[0].next_lot_at).getTime() - Date.now()) / 1000)) : 0);
   }, [saved]);
@@ -240,7 +243,7 @@ export default function AuctionFloorPage() {
             </div>
           </section>
           {memberships.length > 1 ? {renderTeamCard(memberships[1], 1)} : <div className="rounded-2xl border border-dashed border-[#d8d5ca] p-4 text-sm text-[#89867c]">Waiting for other teams…</div>}
-        </div> : <section className="rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] p-8 text-center"><p className="font-mono text-[10px] tracking-[.2em] text-[#89867c]">NEXT PLAYER</p><h2 className="mt-2 font-serif text-2xl">{queuedCount ? "Coming up next" : "Auction complete"}</h2>{room.next_lot_at && <p className="mt-2 text-sm">Next player coming in <strong className="font-mono text-[#9d321c]">{transitionRemaining}s</strong></p>}{room.next_lot_at && <p className="mt-1 text-xs text-[#77766e]">The next player will appear automatically when the shared countdown ends.</p>}</section>}
+        </div> : <section className="rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] p-8 text-center"><p className="font-mono text-[10px] tracking-[.2em] text-[#89867c]">NEXT PLAYER</p><h2 className="mt-2 font-serif text-2xl">{queuedCount ? "Next player: " + (nextPlayer?.full_name ?? "Loading…") : "Auction complete"}</h2>{room.next_lot_at && <p className="mt-2 text-sm">Coming in <strong className="font-mono text-[#9d321c]">{transitionRemaining}s</strong></p>}{room.next_lot_at && <p className="mt-1 text-xs text-[#77766e]">The next player will appear automatically when the shared countdown ends.</p>}</section>}
         {memberships.length > 2 && <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{memberships.slice(2).map((m,i)=><div key={m.id}>{renderTeamCard(m, i+2)}</div>)}</div>}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d8d5ca] bg-[#f2f0e9] px-4 py-3 text-xs text-[#77766e]"><span>{memberships.length} managers · {queuedCount} players queued</span><button onClick={() => setShowSquad(true)} className="font-semibold text-[#9d321c]">My Squad ({squad.length})</button></div>
         {bids.length > 0 && <details className="mt-4 rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] p-4"><summary className="cursor-pointer font-serif text-lg">Recent bids</summary><ol className="mt-3 grid gap-2 sm:grid-cols-2">{bids.map(b => <li key={b.id} className="flex justify-between rounded-lg border border-[#e4e1d8] bg-white px-3 py-2 text-sm"><span>{memberships.find(m => m.id === b.membership_id)?.team_name ?? "Manager"}</span><strong>{money(Number(b.amount_millions))}</strong></li>)}</ol></details>}
