@@ -10,7 +10,8 @@
     "test": "node --test scripts/lib/competition-record-key.test.mjs scripts/lib/player-normalizer.test.mjs scripts/lib/season-rating-aggregation.test.mjs scripts/lib/catalogue-selection.test.mjs",
     "import:players": "node scripts/import-player-catalogue.mjs",
     "audit:players": "node scripts/audit-player-catalogue.mjs",
-    "plan:player-import": "node scripts/plan-player-import.mjs"
+    "plan:player-import": "node scripts/plan-player-import.mjs",
+    "import:players:db": "node scripts/import-player-catalogue-to-db.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.0",
