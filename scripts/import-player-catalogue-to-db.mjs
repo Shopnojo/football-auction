@@ -190,20 +190,32 @@ async function main() {
     });
   }
 
-  const finalPlayers = await rest(base, key, "football_players", { query: "?select=id&provider_player_id=in.(" + encodeURIComponent(providerIds.join(",")) + ")&limit=2000" });
-  const finalRecords = await rest(base, key, "player_competition_stats", {
-    query: "?select=id&player_id=in.(" + encodeURIComponent([...idMap.values()].join(",")) + ")&limit=10000",
-  });
+  // Keep verification filters small; large IN(...) URLs can exceed gateway limits.
+  let verifiedPlayersFound = 0;
+  for (const batch of chunks(providerIds, 50)) {
+    const found = await rest(base, key, "football_players", {
+      query: "?select=id,provider_player_id&provider_player_id=in.(" + encodeURIComponent(batch.join(",")) + ")&limit=100",
+    });
+    verifiedPlayersFound += found.length;
+  }
+  let verifiedCompetitionRecordsForImportedPlayers = 0;
+  const internalIds = [...idMap.values()];
+  for (const batch of chunks(internalIds, 50)) {
+    const found = await rest(base, key, "player_competition_stats", {
+      query: "?select=id&player_id=in.(" + encodeURIComponent(batch.join(",")) + ")&limit=1000",
+    });
+    verifiedCompetitionRecordsForImportedPlayers += found.length;
+  }
   console.log(JSON.stringify({
     mode: "APPLIED",
     expectedPlayers: profileRows.length,
-    verifiedPlayersFound: finalPlayers.length,
+    verifiedPlayersFound,
     expectedUniqueCompetitionRecords: competitionRows.length,
-    verifiedCompetitionRecordsForImportedPlayers: finalRecords.length,
+    verifiedCompetitionRecordsForImportedPlayers,
     annualRatingsImported: 0,
     note: "Competition count can include pre-existing records for these players; review before treating it as an exact inserted-row count.",
   }, null, 2));
-  if (finalPlayers.length !== profileRows.length) throw new Error("Post-import player count verification failed.");
+  if (verifiedPlayersFound !== profileRows.length) throw new Error("Post-import player count verification failed.");
 }
 
 main().catch((error) => {
