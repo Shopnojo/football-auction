@@ -2,17 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, LoaderCircle, Gavel } from "lucide-react";
+import { LoaderCircle, Gavel, Users, Trophy, X, ShieldCheck } from "lucide-react";
 import { callRoomRpc, ensureAnonymousSession, selectRoomRows } from "@/lib/supabase-rest";
 
 type SavedSession = { roomId: string; membershipId: string; role: "host" | "member"; displayName: string; inviteToken?: string };
-type Room = { id: string; name: string; status: string; manager_count: number; purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number };
+type Room = { id: string; name: string; status: string; manager_count: number; purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number; next_lot_at: string | null };
 type Membership = { id: string; room_id: string; participant_id: string; team_name: string; slot_number: number; remaining_purse_millions: number; squad_count: number };
-type Lot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; ends_at: string | null };
+type Lot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; ends_at: string | null; closed_at: string | null };
 type Player = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null };
 type Bid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };
+type Sale = { id: string; player_id: string; sale_price_millions: number; sold_at: string; buyer_membership_id: string };
+type SquadPlayer = { id: string; full_name: string; age: number | null; position: string | null; photo_url: string | null; sale_price_millions: number };
+
 const SESSION_KEY = "draftledger.room.session.v1";
 const money = (n: number) => "£" + Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + "M";
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "FC";
 
 export default function AuctionFloorPage() {
   const [saved, setSaved] = useState<SavedSession | null>(null);
@@ -21,14 +25,22 @@ export default function AuctionFloorPage() {
   const [lots, setLots] = useState<Lot[]>([]);
   const [player, setPlayer] = useState<Player | null>(null);
   const [bids, setBids] = useState<Bid[]>([]);
+  const [squad, setSquad] = useState<SquadPlayer[]>([]);
   const [remaining, setRemaining] = useState(0);
   const [customBid, setCustomBid] = useState("");
   const [pendingCount, setPendingCount] = useState(0);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
+  const [saleMessage, setSaleMessage] = useState("");
+  const [showSquad, setShowSquad] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [transitionRemaining, setTransitionRemaining] = useState(0);
   const seenBidIds = useRef<Set<string> | null>(null);
+  const previousLotStatuses = useRef<Map<string, string> | null>(null);
+  const settlementInFlight = useRef(false);
+  const advanceInFlight = useRef(false);
   const toastTimer = useRef<number | null>(null);
+  const saleTimer = useRef<number | null>(null);
   const roomId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("roomId") ?? "" : "";
 
   useEffect(() => {
@@ -46,17 +58,18 @@ export default function AuctionFloorPage() {
   const refresh = useCallback(async () => {
     if (!saved) return;
     await ensureAnonymousSession(saved.displayName || "Manager");
-    const rooms = await selectRoomRows<Room>("auction_rooms", { id: `eq.${saved.roomId}`, select: "id,name,status,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions" }, saved.displayName);
+    const rooms = await selectRoomRows<Room>("auction_rooms", { id: `eq.${saved.roomId}`, select: "id,name,status,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions,next_lot_at" }, saved.displayName);
     if (!rooms[0]) throw new Error("This room is unavailable to your session.");
     const [members, lotRows] = await Promise.all([
       selectRoomRows<Membership>("memberships", { room_id: `eq.${saved.roomId}`, select: "id,room_id,participant_id,team_name,slot_number,remaining_purse_millions,squad_count", order: "slot_number.asc" }, saved.displayName),
-      selectRoomRows<Lot>("auction_lots", { room_id: `eq.${saved.roomId}`, select: "id,room_id,player_id,lot_number,status,starting_price_millions,current_bid_millions,current_bidder_membership_id,ends_at", order: "lot_number.asc", limit: "2000" }, saved.displayName),
+      selectRoomRows<Lot>("auction_lots", { room_id: `eq.${saved.roomId}`, select: "id,room_id,player_id,lot_number,status,starting_price_millions,current_bid_millions,current_bidder_membership_id,ends_at,closed_at", order: "lot_number.asc", limit: "2000" }, saved.displayName),
     ]);
     const active = lotRows.find(lot => lot.status === "active") ?? null;
-    const [players, bidRows] = active ? await Promise.all([
+    const [players, bidRows, saleRows] = active ? await Promise.all([
       selectRoomRows<Player>("football_players", { id: `eq.${active.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url" }, saved.displayName),
       selectRoomRows<Bid>("auction_bids", { lot_id: `eq.${active.id}`, select: "id,membership_id,amount_millions,placed_at,accepted", order: "placed_at.desc", limit: "30" }, saved.displayName),
-    ]) : [[], []] as [Player[], Bid[]];
+      selectRoomRows<Sale>("auction_sales", { buyer_membership_id: `eq.${saved.membershipId}`, select: "id,player_id,sale_price_millions,sold_at,buyer_membership_id", order: "sold_at.desc", limit: "100" }, saved.displayName),
+    ]) : [[], [], await selectRoomRows<Sale>("auction_sales", { buyer_membership_id: `eq.${saved.membershipId}`, select: "id,player_id,sale_price_millions,sold_at,buyer_membership_id", order: "sold_at.desc", limit: "100" }, saved.displayName)] as [Player[], Bid[], Sale[]];
 
     if (seenBidIds.current === null) seenBidIds.current = new Set(bidRows.map(b => b.id));
     else {
@@ -71,8 +84,25 @@ export default function AuctionFloorPage() {
       }
       bidRows.forEach(b => seenBidIds.current?.add(b.id));
     }
+    const oldStatuses = previousLotStatuses.current;
+    if (oldStatuses) {
+      const newlySold = lotRows.find(lot => lot.status === "sold" && oldStatuses.get(lot.id) === "active");
+      if (newlySold) {
+        const soldPlayerRows = await selectRoomRows<Player>("football_players", { id: `eq.${newlySold.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url" }, saved.displayName);
+        const winningTeam = members.find(m => m.id === newlySold.current_bidder_membership_id)?.team_name;
+        setSaleMessage(soldPlayerRows[0] ? `${soldPlayerRows[0].full_name} is sold to ${winningTeam ?? "the winning team"} for ${money(Number(newlySold.current_bid_millions ?? 0))}.` : `Player sold to ${winningTeam ?? "the winning team"}.`);
+        if (saleTimer.current) window.clearTimeout(saleTimer.current);
+        saleTimer.current = window.setTimeout(() => setSaleMessage(""), 10000);
+      }
+    }
+    previousLotStatuses.current = new Map(lotRows.map(lot => [lot.id, lot.status]));
+    const salePlayerIds = saleRows.map(s => s.player_id);
+    const squadPlayers = salePlayerIds.length ? await selectRoomRows<Player>("football_players", { id: `in.(${salePlayerIds.join(",")})`, select: "id,full_name,age,position,photo_url" }, saved.displayName) : [];
+    const priceByPlayer = new Map(saleRows.map(s => [s.player_id, Number(s.sale_price_millions)]));
+    setSquad(squadPlayers.map(p => ({ ...p, sale_price_millions: priceByPlayer.get(p.id) ?? 0 })).sort((a,b) => a.full_name.localeCompare(b.full_name)));
     setRoom(rooms[0]); setMemberships(members); setLots(lotRows); setPlayer(players[0] ?? null); setBids(bidRows);
     setRemaining(active?.ends_at ? Math.max(0, Math.ceil((new Date(active.ends_at).getTime() - Date.now()) / 1000)) : 0);
+    setTransitionRemaining(rooms[0].next_lot_at ? Math.max(0, Math.ceil((new Date(rooms[0].next_lot_at).getTime() - Date.now()) / 1000)) : 0);
   }, [saved]);
 
   useEffect(() => {
@@ -91,7 +121,7 @@ export default function AuctionFloorPage() {
     const visible = () => { if (document.visibilityState === "visible") void run(); };
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("focus", visible);
-    return () => { active = false; window.clearInterval(id); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", visible); if (toastTimer.current) window.clearTimeout(toastTimer.current); };
+    return () => { active = false; window.clearInterval(id); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", visible); if (toastTimer.current) window.clearTimeout(toastTimer.current); if (saleTimer.current) window.clearTimeout(saleTimer.current); };
   }, [saved, refresh]);
 
   const activeLot = useMemo(() => lots.find(lot => lot.status === "active") ?? null, [lots]);
@@ -108,15 +138,28 @@ export default function AuctionFloorPage() {
   }, [activeLot?.id, activeLot?.ends_at]);
 
   useEffect(() => {
-    if (!saved || room?.status !== "live" || !activeLot || remaining > 0) return;
-    let cancelled = false;
-    const settle = async () => {
-      try { await callRoomRpc("settle_auction_lot", { p_lot_id: activeLot.id }, saved.displayName); if (!cancelled) await refresh(); }
-      catch (cause) { if (!cancelled) setError(cause instanceof Error ? cause.message : "Lot settlement failed. It will retry."); }
-    };
-    void settle();
-    return () => { cancelled = true; };
+    if (!room?.next_lot_at) { setTransitionRemaining(0); return; }
+    const tick = () => setTransitionRemaining(Math.max(0, Math.ceil((new Date(room.next_lot_at as string).getTime() - Date.now()) / 1000)));
+    tick(); const id = window.setInterval(tick, 250); return () => window.clearInterval(id);
+  }, [room?.next_lot_at]);
+
+  useEffect(() => {
+    if (!saved || room?.status !== "live" || !activeLot || remaining > 0 || settlementInFlight.current) return;
+    settlementInFlight.current = true;
+    void callRoomRpc("settle_auction_lot", { p_lot_id: activeLot.id }, saved.displayName)
+      .then(() => refresh())
+      .catch(cause => setError(cause instanceof Error ? cause.message : "Lot settlement failed. It will retry."))
+      .finally(() => { settlementInFlight.current = false; });
   }, [saved, room?.status, activeLot?.id, remaining, refresh]);
+
+  useEffect(() => {
+    if (!saved || room?.status !== "live" || activeLot || transitionRemaining > 0 || !room.next_lot_at || advanceInFlight.current) return;
+    advanceInFlight.current = true;
+    void callRoomRpc("advance_auction_lot", { p_room_id: saved.roomId }, saved.displayName)
+      .then(() => refresh())
+      .catch(cause => setError(cause instanceof Error ? cause.message : "Could not advance to the next player."))
+      .finally(() => { advanceInFlight.current = false; });
+  }, [saved, room?.status, room?.next_lot_at, activeLot?.id, transitionRemaining, refresh]);
 
   async function placeBid(amount: number) {
     if (!saved || !room || !currentMembership || !activeLot || !Number.isFinite(amount)) return;
@@ -137,23 +180,75 @@ export default function AuctionFloorPage() {
     } finally { setPendingCount(n => Math.max(0, n - 1)); }
   }
 
-  return <main className="min-h-screen bg-[#e9e8e2] px-4 py-6 text-[#20221e] sm:px-8">
-    <div className="mx-auto max-w-6xl">
+  const TeamCard = ({ membership, index }: { membership: Membership; index: number }) => {
+    const mine = membership.id === saved?.membershipId;
+    const leading = membership.id === activeLot?.current_bidder_membership_id;
+    const disabled = !mine || !activeLot || isMyLead || remaining <= 0 || Number(membership.remaining_purse_millions) < expectedBid || membership.squad_count >= (room?.squad_size ?? 0);
+    return <aside className={`flex min-w-0 flex-col rounded-2xl border p-4 shadow-sm ${leading ? "border-[#b44b2b] bg-[#fff0e9]" : "border-[#dedbd2] bg-[#fbfaf6]"}`}>
+      <div className="flex items-center gap-3">
+        <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-full font-semibold ${mine ? "bg-[#9d321c] text-white" : "bg-[#e8e5dc] text-[#5e5c54]"}`}>{initials(membership.team_name)}</div>
+        <div className="min-w-0"><p className="text-[10px] uppercase tracking-[.18em] text-[#89867c]">Team {index + 1}{mine ? " · You" : ""}</p><h2 className="truncate font-serif text-lg">{membership.team_name}</h2></div>
+      </div>
+      {leading && <div className="mt-3 rounded-lg bg-[#9d321c] px-3 py-2 text-xs font-semibold text-white">Leading bid · {money(Number(activeLot?.current_bid_millions ?? 0))}</div>}
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <div className="rounded-lg bg-[#f0eee7] p-2"><span className="block text-[9px] uppercase tracking-wider text-[#77766e]">Purse</span><strong className="text-sm">{money(Number(membership.remaining_purse_millions))}</strong></div>
+        <div className="rounded-lg bg-[#f0eee7] p-2"><span className="block text-[9px] uppercase tracking-wider text-[#77766e]">Players</span><strong className="text-sm">{membership.squad_count}/{room?.squad_size}</strong></div>
+      </div>
+      {mine && <div className="mt-3 grid grid-cols-3 gap-1.5">{[0,1,2].map(step => {
+        const amount = Number((expectedBid + step * Number(room?.bid_increment_millions ?? 0)).toFixed(2));
+        return <button key={step} disabled={disabled || Number(membership.remaining_purse_millions) < amount} onClick={() => void placeBid(amount)} className="rounded-lg bg-[#9d321c] px-2 py-2.5 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-35">{money(amount)}</button>;
+      })}</div>}
+      {mine && <form className="mt-2 flex gap-1.5" onSubmit={e => { e.preventDefault(); if (customBid.trim()) void placeBid(Number(customBid)); }}>
+        <input aria-label="Custom bid in millions" className="min-w-0 w-full rounded-lg border border-[#dedbd2] bg-white px-2 py-2 text-xs" type="number" min={expectedBid} step="0.01" value={customBid} onChange={e => setCustomBid(e.target.value)} placeholder="Custom £M"/>
+        <button disabled={!customBid.trim() || disabled} className="rounded-lg border border-[#9d321c] px-3 py-2 text-[10px] font-bold text-[#9d321c] disabled:opacity-35">BID</button>
+      </form>}
+      {mine && <button onClick={() => setShowSquad(true)} className="mt-3 flex items-center justify-center gap-2 rounded-lg border border-[#dedbd2] px-3 py-2 text-xs font-semibold text-[#5e5c54] hover:border-[#9d321c]"><Users size={14}/> View my squad</button>}
+    </aside>;
+  };
+
+  return <main className="min-h-screen bg-[#e9e8e2] px-3 py-4 text-[#20221e] sm:px-6 sm:py-7">
+    <div className="mx-auto max-w-[1440px]">
       <header className="mb-6 flex items-center justify-between border-b border-[#d8d5ca] pb-4">
         <Link href="/room" className="flex items-center gap-2 font-mono text-xs font-bold tracking-widest"><span className="text-xl text-[#9d321c]">◈</span>DRAFTLEDGER<span className="text-[#9d321c]">.</span></Link>
         <span className="font-mono text-[10px] tracking-widest text-[#77766e]">LIVE AUCTION FLOOR</span>
       </header>
-      {toast && <div role="status" aria-live="polite" className="fixed right-5 top-5 z-50 rounded border border-[#9d321c] bg-[#fbfaf6] px-5 py-3 text-sm font-semibold shadow-lg">{toast}</div>}
-      {error && <div role="alert" className="mb-4 rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
-      {loading ? <div className="flex items-center gap-2 py-12 text-sm"><LoaderCircle className="animate-spin" size={16}/>Restoring your auction session…</div> : !saved ? <div className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6">Your session could not be restored. <Link className="underline" href="/room">Return to the room</Link>.</div> : !room ? <div className="py-10 text-sm text-[#77766e]">Loading shared auction state…</div> : room.status === "completed" ? <section className="rounded border border-green-300 bg-green-50 p-8 text-green-900"><h1 className="font-serif text-3xl">Auction complete</h1><p className="mt-2">Every lot has been settled.</p></section> : room.status !== "live" ? <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-8"><h1 className="font-serif text-2xl">Waiting for the auction</h1><p className="mt-2 text-sm text-[#77766e]">The room is currently {room.status}. The floor will update automatically.</p><Link href="/room" className="mt-4 inline-block underline">Back to lobby</Link></section> : !activeLot ? <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-8"><strong>Preparing next lot…</strong><p className="mt-2 text-sm text-[#77766e]">{queuedCount} lots remain.</p></section> : <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-5 sm:p-8">
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-4"><div><p className="font-mono text-[10px] tracking-widest text-[#77766e]">LOT {activeLot.lot_number} · {queuedCount} QUEUED</p><h1 className="mt-2 font-serif text-4xl">{player?.full_name ?? "Loading player…"}</h1><p className="mt-2 text-sm text-[#77766e]">{[player?.current_team_name, player?.current_league_name, player?.position, player?.age ? `Age ${player.age}` : null].filter(Boolean).join(" · ")}</p></div><div className="min-w-32 rounded bg-[#f2f0e9] px-5 py-4 text-center"><span className="block text-[10px] tracking-wider text-[#77766e]">TIME LEFT</span><strong className="font-mono text-3xl">{String(Math.floor(remaining / 60)).padStart(2,"0")}:{String(remaining % 60).padStart(2,"0")}</strong></div></div>
-        <div className="grid gap-3 sm:grid-cols-3"><div className="rounded bg-[#f2f0e9] p-4"><span className="text-[10px] text-[#77766e]">CURRENT BID</span><strong className="mt-1 block text-2xl">{activeLot.current_bid_millions == null ? "No bids" : money(Number(activeLot.current_bid_millions))}</strong></div><div className="rounded bg-[#f2f0e9] p-4"><span className="text-[10px] text-[#77766e]">LEADING TEAM</span><strong className="mt-1 block text-lg">{leadingTeam?.team_name ?? "—"}</strong></div><div className="rounded bg-[#f2f0e9] p-4"><span className="text-[10px] text-[#77766e]">YOUR PURSE</span><strong className="mt-1 block text-2xl">{money(Number(currentMembership?.remaining_purse_millions ?? 0))}</strong><span className="text-xs text-[#77766e]">{currentMembership?.squad_count ?? 0}/{room.squad_size} players</span></div></div>
-        <div className="mt-6 flex flex-wrap gap-2">{[0,1,2].map(step => { const amount = Number((expectedBid + step * Number(room.bid_increment_millions)).toFixed(2)); return <button key={step} disabled={!currentMembership || isMyLead || remaining <= 0 || Number(currentMembership.remaining_purse_millions) < amount || currentMembership.squad_count >= room.squad_size} onClick={() => void placeBid(amount)} className="rounded bg-[#9d321c] px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">BID {money(amount)}</button>; })}
-          <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); const value = Number(customBid); if (customBid.trim()) void placeBid(value); }}><input aria-label="Custom bid in millions" className="w-36 rounded border border-[#d8d5ca] bg-white px-3 py-2 text-sm" type="number" min={expectedBid} step="0.01" value={customBid} onChange={e => setCustomBid(e.target.value)} placeholder="Custom £M" /><button disabled={!customBid.trim() || isMyLead || remaining <= 0 || !currentMembership} className="rounded border border-[#9d321c] px-4 py-2 text-xs font-semibold text-[#9d321c] disabled:opacity-40">CUSTOM BID</button></form>
-          {pendingCount > 0 && <span className="flex items-center gap-2 text-xs text-[#77766e]"><LoaderCircle size={14} className="animate-spin"/>{pendingCount} bid request(s) pending</span>}
-        </div>
-        <div className="mt-7 grid gap-6 lg:grid-cols-[1fr_280px]"><div><h2 className="mb-3 font-serif text-xl">Recent bids</h2>{bids.length ? <ol className="grid gap-2">{bids.map(b => <li key={b.id} className="flex justify-between rounded border border-[#e4e1d8] bg-white px-3 py-2 text-sm"><span>{memberships.find(m => m.id === b.membership_id)?.team_name ?? "Manager"}{activeLot.current_bidder_membership_id === b.membership_id && Number(activeLot.current_bid_millions) === Number(b.amount_millions) ? " · Leading" : ""}</span><strong>{money(Number(b.amount_millions))}</strong></li>)}</ol> : <p className="text-sm text-[#77766e]">No bids yet. Opening price: {money(Number(activeLot.starting_price_millions))}.</p>}</div><aside><h2 className="mb-3 font-serif text-xl">Teams</h2><div className="grid gap-2">{memberships.map(m => <div key={m.id} className={m.id === activeLot.current_bidder_membership_id ? "rounded border border-[#9d321c] bg-[#f8e9e3] p-3" : "rounded border border-[#d8d5ca] bg-white p-3"}><strong className="block text-sm">{m.team_name}</strong><span className="text-xs text-[#77766e]">{money(Number(m.remaining_purse_millions))} · {m.squad_count}/{room.squad_size}</span></div>)}</div></aside></div>
+      {toast && <div role="status" aria-live="polite" className="fixed right-4 top-4 z-40 rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] px-5 py-3 text-sm font-semibold shadow-lg">{toast}</div>}
+      {saleMessage && <div role="status" aria-live="polite" className="fixed inset-x-3 top-16 z-50 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-[#719b37] bg-[#f2f8e9] px-5 py-4 text-sm font-semibold text-[#314d19] shadow-xl sm:inset-x-auto"><Trophy size={20} className="shrink-0"/><span>{saleMessage}</span><button aria-label="Dismiss sale notification" onClick={() => setSaleMessage("")} className="ml-auto"><X size={16}/></button></div>}
+      {error && <div role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+      {loading ? <div className="flex items-center gap-2 py-12 text-sm"><LoaderCircle className="animate-spin" size={16}/>Restoring your auction session…</div> : !saved ? <div className="rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] p-6">Your session could not be restored. <Link className="underline" href="/room">Return to the room</Link>.</div> : !room ? <div className="py-10 text-sm text-[#77766e]">Loading shared auction state…</div> : room.status === "completed" ? <section className="rounded-2xl border border-green-300 bg-green-50 p-8 text-green-900"><h1 className="font-serif text-3xl">Auction complete</h1><p className="mt-2">Every lot has been settled.</p><button onClick={() => setShowSquad(true)} className="mt-5 rounded-lg bg-green-800 px-4 py-3 text-sm font-semibold text-white">Review my squad ({squad.length})</button></section> : room.status !== "live" ? <section className="rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] p-8"><h1 className="font-serif text-2xl">Waiting for the auction</h1><p className="mt-2 text-sm text-[#77766e]">The room is currently {room.status}. The floor will update automatically.</p><Link href="/room" className="mt-4 inline-block underline">Back to lobby</Link></section> : <section>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#77766e]">ROOM / {room.name.toUpperCase()}</p><h1 className="mt-1 font-serif text-3xl sm:text-4xl">Auction Floor</h1></div><div className="rounded-full border border-[#d8d5ca] bg-[#fbfaf6] px-4 py-2 text-xs text-[#77766e]"><ShieldCheck size={14} className="mr-2 inline text-[#719b37]"/>Private squad access</div></div>
+        {activeLot ? <div className="grid items-start gap-4 xl:grid-cols-[minmax(230px,1fr)_minmax(420px,1.65fr)_minmax(230px,1fr)]">
+          {memberships.length ? <TeamCard membership={memberships[0]} index={0}/> : <div/>}
+          <section className="min-w-0 overflow-hidden rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] shadow-sm">
+            <div className="flex items-center justify-between border-b border-[#e6e3da] px-5 py-4"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#89867c]">LOT {activeLot.lot_number} · {queuedCount} PLAYERS IN QUEUE</p><h2 className="mt-1 font-serif text-2xl sm:text-3xl">{player?.full_name ?? "Loading player…"}</h2></div><div className={`min-w-[82px] rounded-xl px-3 py-2 text-center ${remaining <= 5 ? "bg-[#9d321c] text-white" : "bg-[#f0eee7]"}`}><span className="block text-[9px] tracking-widest">TIME LEFT</span><strong className="font-mono text-2xl">{String(Math.floor(remaining / 60)).padStart(2,"0")}:{String(remaining % 60).padStart(2,"0")}</strong></div></div>
+            <div className="grid gap-5 p-5 md:grid-cols-[minmax(130px,.8fr)_minmax(0,1.2fr)] md:items-center">
+              <div className="mx-auto flex w-full max-w-[240px] flex-col items-center">
+                <div className="relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#e8e5dc]">{player?.photo_url ? <img src={player.photo_url} alt={player.full_name} className="h-full w-full object-cover" /> : <div className="grid h-24 w-24 place-items-center rounded-full bg-[#d8d5ca] text-4xl text-[#77766e]"><Gavel size={42}/></div>}</div>
+                <p className="mt-2 text-[10px] uppercase tracking-[.2em] text-[#89867c]">Player on the block</p>
+              </div>
+              <div className="min-w-0">
+                <p className="mb-3 font-mono text-[10px] tracking-[.18em] text-[#89867c]">PLAYER PROFILE</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Age</span><strong>{player?.age ?? "—"}</strong></div>
+                  <div className="rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Position</span><strong>{player?.position ?? "—"}</strong></div>
+                  <div className="col-span-2 rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Current team</span><strong>{player?.current_team_name ?? "—"}</strong></div>
+                  <div className="col-span-2 rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">League</span><strong>{player?.current_league_name ?? "—"}</strong></div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-[#e1ded5] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Current bid</span><strong className="mt-1 block text-xl">{activeLot.current_bid_millions == null ? "No bids" : money(Number(activeLot.current_bid_millions))}</strong></div>
+                  <div className="rounded-xl border border-[#e1ded5] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Leading team</span><strong className="mt-1 block truncate text-sm">{leadingTeam?.team_name ?? "No bids yet"}</strong></div>
+                </div>
+                {pendingCount > 0 && <p className="mt-3 flex items-center gap-2 text-xs text-[#77766e]"><LoaderCircle size={14} className="animate-spin"/>{pendingCount} bid request(s) pending</p>}
+              </div>
+            </div>
+          </section>
+          {memberships.length > 1 ? <TeamCard membership={memberships[1]} index={1}/> : <div className="rounded-2xl border border-dashed border-[#d8d5ca] p-4 text-sm text-[#89867c]">Waiting for other teams…</div>}
+        </div> : <section className="rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] p-8 text-center"><p className="font-mono text-[10px] tracking-[.2em] text-[#89867c]">NEXT PLAYER</p><h2 className="mt-2 font-serif text-2xl">{queuedCount ? "Coming up next" : "Auction complete"}</h2>{room.next_lot_at && <p className="mt-2 text-sm">Next player coming in <strong className="font-mono text-[#9d321c]">{transitionRemaining}s</strong></p>}{room.next_lot_at && <p className="mt-1 text-xs text-[#77766e]">The next player will appear automatically when the shared countdown ends.</p>}</section>}
+        {memberships.length > 2 && <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{memberships.slice(2).map((m,i)=><TeamCard key={m.id} membership={m} index={i+2}/>)}</div>}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d8d5ca] bg-[#f2f0e9] px-4 py-3 text-xs text-[#77766e]"><span>{memberships.length} managers · {queuedCount} players queued</span><button onClick={() => setShowSquad(true)} className="font-semibold text-[#9d321c]">My Squad ({squad.length})</button></div>
+        {bids.length > 0 && <details className="mt-4 rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] p-4"><summary className="cursor-pointer font-serif text-lg">Recent bids</summary><ol className="mt-3 grid gap-2 sm:grid-cols-2">{bids.map(b => <li key={b.id} className="flex justify-between rounded-lg border border-[#e4e1d8] bg-white px-3 py-2 text-sm"><span>{memberships.find(m => m.id === b.membership_id)?.team_name ?? "Manager"}</span><strong>{money(Number(b.amount_millions))}</strong></li>)}</ol></details>}
       </section>}
     </div>
+    {showSquad && <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center"><section role="dialog" aria-modal="true" aria-labelledby="squad-title" className="max-h-[85vh] w-full max-w-xl overflow-hidden rounded-2xl bg-[#fbfaf6] shadow-2xl"><header className="flex items-center justify-between border-b border-[#e4e1d8] p-5"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#89867c]">PRIVATE TO YOUR TEAM</p><h2 id="squad-title" className="font-serif text-2xl">My Squad <span className="text-base text-[#89867c]">({squad.length})</span></h2></div><button aria-label="Close squad" onClick={() => setShowSquad(false)} className="rounded-lg p-2 hover:bg-[#f0eee7]"><X size={18}/></button></header><div className="max-h-[65vh] overflow-y-auto p-4">{squad.length ? <ul className="grid gap-2">{squad.map(p => <li key={p.id} className="flex items-center gap-3 rounded-xl border border-[#e4e1d8] bg-white p-3"><div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-full bg-[#e8e5dc]">{p.photo_url ? <img src={p.photo_url} alt="" className="h-full w-full object-cover"/> : <span className="text-sm font-semibold">{initials(p.full_name)}</span>}</div><div className="min-w-0 flex-1"><strong className="block truncate text-sm">{p.full_name}</strong><span className="text-xs text-[#77766e]">{p.position ?? "Position unavailable"}{p.age ? ` · Age ${p.age}` : ""}</span></div><strong className="text-sm">{money(p.sale_price_millions)}</strong></li>)}</ul> : <p className="py-10 text-center text-sm text-[#77766e]">No players purchased yet.</p>}</div></section></div>}
   </main>;
 }
