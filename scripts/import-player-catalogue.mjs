@@ -12,6 +12,7 @@ const SEASONS = [2022, 2023, 2024];
 const REQUEST_GAP_MS = 6500;
 const MAX_RETRIES = 4;
 const MAX_REQUESTS = readPositiveIntArg("--max-requests");
+const SMALL_POOLS_FIRST = process.argv.includes("--small-pools-first");
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function readPositiveIntArg(flag) {
@@ -161,7 +162,25 @@ async function main() {
   console.log("Selected leagues: " + TARGET_LEAGUES.size + "; seasons: " + SEASONS.join(", "));
   if (MAX_REQUESTS) console.log("Maximum new requests this run: " + MAX_REQUESTS);
 
-  const combinations=[...TARGET_LEAGUES.entries()].flatMap(([leagueId,league])=>SEASONS.map(season=>({leagueId,league,season})));
+  const leagueEntries = [...TARGET_LEAGUES.entries()];
+  // Optional quota-first mode: finish the underfilled secondary leagues before
+  // spending new requests on the five major leagues. Brazil is already at quota
+  // in the current catalogue, so it is deliberately last in this mode.
+  const smallLeagueIds = [144, 94, 128, 40];
+  const majorLeagueIds = [39, 78, 140, 135, 61];
+  const priorityLeagueIds = SMALL_POOLS_FIRST
+    ? [...smallLeagueIds, ...majorLeagueIds, 71]
+    : leagueEntries.map(([leagueId]) => leagueId);
+  const leagueById = new Map(leagueEntries);
+  const orderedLeagueEntries = priorityLeagueIds
+    .filter((leagueId) => leagueById.has(leagueId))
+    .map((leagueId) => [leagueId, leagueById.get(leagueId)]);
+  const combinations = orderedLeagueEntries.flatMap(([leagueId, league]) =>
+    SEASONS.map((season) => ({ leagueId, league, season }))
+  );
+  if (SMALL_POOLS_FIRST) {
+    console.log("Priority mode: underfilled secondary leagues first (Belgium, Portugal, Argentina, Championship), then the big five; Brazil last.");
+  }
   // Page-major order spreads small request budgets across all league-season combinations.
   outer: for(let page=1;page<=100;page++){
     let anyPageCouldExist=false;
