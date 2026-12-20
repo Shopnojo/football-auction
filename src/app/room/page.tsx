@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, LoaderCircle, Play, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { callRoomRpc, ensureAnonymousSession, randomInviteToken, selectRoomRows, sha256Hex } from "@/lib/supabase-rest";
 
 type Room = {
@@ -22,6 +23,7 @@ type AuctionBid = { id: string; membership_id: string; amount_millions: number; 
 const money = (n: number) => "£" + Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + "M";
 
 export default function SharedRoomPage() {
+  const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [teamName, setTeamName] = useState("");
   const [roomName, setRoomName] = useState("DraftLedger Auction");
@@ -167,6 +169,7 @@ export default function SharedRoomPage() {
         p_team_name: teamName.trim(),
         p_invite_token_hash: tokenHash,
       }, displayName);
+      window.localStorage.setItem("draftledger.room.session.v1", JSON.stringify({ roomId: result.room_id, membershipId: result.membership_id, role: "host", displayName: displayName.trim(), inviteToken: token }));
       setInviteToken(token);
       setMyMembershipId(result.membership_id);
       setMyRole("host");
@@ -203,6 +206,7 @@ export default function SharedRoomPage() {
         p_display_name: displayName.trim(),
         p_team_name: teamName.trim(),
       }, displayName);
+      window.localStorage.setItem("draftledger.room.session.v1", JSON.stringify({ roomId: result.room_id, membershipId: result.membership_id, role: result.role, displayName: displayName.trim(), inviteToken: token.toLowerCase() }));
       setInviteToken(token.toLowerCase());
       setMyMembershipId(result.membership_id);
       setMyRole(result.role);
@@ -277,6 +281,10 @@ export default function SharedRoomPage() {
     const timerId = window.setInterval(tick, 250);
     return () => window.clearInterval(timerId);
   }, [room?.status, room?.countdown_ends_at, activeLot?.id, activeLot?.ends_at]);
+
+  useEffect(() => {
+    if (room?.status === "live" && roomId) router.replace(`/auction-floor?roomId=${encodeURIComponent(roomId)}`);
+  }, [room?.status, roomId, router]);
 
   useEffect(() => {
     if (room?.status !== "countdown") {
