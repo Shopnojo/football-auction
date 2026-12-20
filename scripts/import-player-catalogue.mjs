@@ -109,59 +109,48 @@ async function fetchPage(apiKey, leagueId, season, page) {
 }
 
 async function rebuildNormalizedOutputs() {
-  const profiles = new Map();
-  const records = new Map();
+  const profiles = new Map(), records = new Map();
   let cachedPages = 0;
-
-  for (const [leagueId] of TARGET_LEAGUES) {
-    for (const season of SEASONS) {
-      const firstPage = await readPage(leagueId, season, 1);
-      if (!firstPage) continue;
-      const totalPages = Number(firstPage.paging?.total || 1);
-      for (let page = 1; page <= totalPages; page++) {
-        const data = await readPage(leagueId, season, page);
-        if (!data) break;
-        cachedPages++;
-        for (const item of data.response || []) {
-          const normalized = normalizePlayerItem(item, season);
-          if (!normalized.ok) continue;
-          const id = normalized.player.providerPlayerId;
-          if (!profiles.has(id)) {
-            profiles.set(id, normalized.player);
-          } else {
-            // Prefer later non-null profile fields when an earlier competition record lacks them.
-            const existing = profiles.get(id);
-            for (const [field, value] of Object.entries(normalized.player)) {
-              if ((existing[field] === null || existing[field] === undefined || existing[field] === "")
-                && value !== null && value !== undefined && value !== "") existing[field] = value;
-            }
-          }
-          for (const record of normalized.seasonRecords) {
-            // A missing team ID is not a safe deduplication key; preserve the record
-            // using its other available identifiers instead of silently overwriting it.
-            const key = competitionRecordKey(record);
-            records.set(key, record);
-          }
+  for (const [leagueId] of TARGET_LEAGUES) for (const season of SEASONS) {
+    const first = await readPage(leagueId, season, 1);
+    if (!first) continue;
+    for (let page = 1; page <= Number(first.paging?.total || 1); page++) {
+      const data = await readPage(leagueId, season, page);
+      if (!data) break;
+      cachedPages++;
+      for (const item of data.response || []) {
+        const n = normalizePlayerItem(item, season);
+        if (!n.ok) continue;
+        const id = n.player.providerPlayerId;
+        if (!profiles.has(id)) profiles.set(id, n.player);
+        else for (const [field, value] of Object.entries(n.player)) {
+          const old = profiles.get(id)[field];
+          if ((old === null || old === undefined || old === "") && value !== null && value !== undefined && value !== "") profiles.get(id)[field] = value;
         }
+        for (const record of n.seasonRecords) records.set(competitionRecordKey(record), record);
       }
     }
   }
-
-  await mkdir(OUTPUT_ROOT, { recursive: true });
-  const profileRows = [...profiles.values()].sort((a, b) => a.providerPlayerId - b.providerPlayerId);
-  const recordRows = [...records.values()].sort((a, b) =>
-    a.providerPlayerId - b.providerPlayerId
-    || a.seasonYear - b.seasonYear
-    || a.providerLeagueId - b.providerLeagueId
-    || (a.providerTeamId ?? 0) - (b.providerTeamId ?? 0));
-  await writeFile(path.join(OUTPUT_ROOT, "players.ndjson"), profileRows.map((row) => JSON.stringify(row)).join("\n") + (profileRows.length ? "\n" : ""));
-  await writeFile(path.join(OUTPUT_ROOT, "competition-records.ndjson"), recordRows.map((row) => JSON.stringify(row)).join("\n") + (recordRows.length ? "\n" : ""));
-  console.log("Rebuilt normalized local files from " + cachedPages + " cached pages.");
-  console.log("Unique player profiles: " + profileRows.length);
-  console.log("Unique competition records: " + recordRows.length);
-  console.log("Output: .cache/player-import/output/");
+  const allProfiles = [...profiles.values()].sort((a,b)=>a.providerPlayerId-b.providerPlayerId);
+  const allRecords = [...records.values()].sort((a,b)=>a.providerPlayerId-b.providerPlayerId||a.seasonYear-b.seasonYear||a.providerLeagueId-b.providerLeagueId||(a.providerTeamId??0)-(b.providerTeamId??0));
+  await mkdir(OUTPUT_ROOT,{recursive:true});
+  const writeRows = (name, rows) => writeFile(path.join(OUTPUT_ROOT,name),rows.map(x=>JSON.stringify(x)).join("\n")+(rows.length?"\n":""));
+  await writeRows("all-players.ndjson",allProfiles);
+  await writeRows("all-competition-records.ndjson",allRecords);
+  const {selectCuratedCatalogue}=await import("./lib/catalogue-selection.mjs");
+  const selected=selectCuratedCatalogue(allProfiles,allRecords,TARGET_LEAGUES);
+  const ids=new Set(selected.players.map(p=>p.providerPlayerId));
+  const selectedRecords=allRecords.filter(r=>ids.has(r.providerPlayerId));
+  await writeRows("players.ndjson",selected.players);
+  await writeRows("competition-records.ndjson",selectedRecords);
+  const report={targetPlayers:1000,selectedPlayers:selected.players.length,candidatePlayers:allProfiles.length,selectedCompetitionRecords:selectedRecords.length,ranking:"descending simple mean of available annual rating means within the player's most-recent league; missing ratings rank last",assignment:"each unique player assigned once to most-recent league; ties use league strength then league ID",quotas:selected.quotas,complete:selected.players.length===1000&&selected.quotas.every(q=>q.selected===q.target),note:"Selection is only as comprehensive as cached candidate pages; it cannot guarantee league-wide top-rated players until enough/all relevant pages have been collected."};
+  await writeFile(path.join(OUTPUT_ROOT,"selection-report.json"),JSON.stringify(report,null,2)+"\n");
+  console.log("Rebuilt normalized local files from "+cachedPages+" cached pages.");
+  console.log("Candidate profiles: "+allProfiles.length+"; candidate competition records: "+allRecords.length);
+  console.log("Curated players: "+selected.players.length+"/1000");
+  for(const q of selected.quotas) console.log(q.league+": "+q.selected+"/"+q.target+" (candidates "+q.candidates+")");
+  console.log("Output: .cache/player-import/output/ (all-* files are candidates; regular files are selected catalogue)");
 }
-
 async function main() {
   const apiKey = await readApiKey();
   let requestsThisRun = 0;
@@ -172,32 +161,30 @@ async function main() {
   console.log("Selected leagues: " + TARGET_LEAGUES.size + "; seasons: " + SEASONS.join(", "));
   if (MAX_REQUESTS) console.log("Maximum new requests this run: " + MAX_REQUESTS);
 
-  outer: for (const [leagueId, league] of TARGET_LEAGUES) {
-    for (const season of SEASONS) {
-      const firstCached = await readPage(leagueId, season, 1);
-      const knownTotal = firstCached ? Number(firstCached.paging?.total || 1) : null;
-      const lastPage = knownTotal ?? Infinity;
-      for (let page = 1; page <= lastPage; page++) {
-        if (await readPage(leagueId, season, page)) continue;
-        if (MAX_REQUESTS !== null && requestsThisRun >= MAX_REQUESTS) {
-          stoppedAtLimit = true;
-          break outer;
-        }
-        try {
-          const data = await fetchPage(apiKey, leagueId, season, page);
-          await savePage(leagueId, season, page, data);
-          requestsThisRun++;
-          const total = Number(data.paging?.total || 1);
-          console.log(league.name + " " + season + " page " + page + "/" + total + " cached (" + (data.response || []).length + " player entries).");
-          if (page >= total) break;
-        } catch (error) {
-          failed++;
-          console.error(league.name + " " + season + " page " + page + " failed: " + (error instanceof Error ? error.message : String(error)));
-          break;
-        }
-        await sleep(REQUEST_GAP_MS);
+  const combinations=[...TARGET_LEAGUES.entries()].flatMap(([leagueId,league])=>SEASONS.map(season=>({leagueId,league,season})));
+  // Page-major order spreads small request budgets across all league-season combinations.
+  outer: for(let page=1;page<=100;page++){
+    let anyPageCouldExist=false;
+    for(const combo of combinations){
+      const first=await readPage(combo.leagueId,combo.season,1);
+      if(page>1&&!first) continue;
+      const total=first?Number(first.paging?.total||1):null;
+      if(total!==null&&page>total) continue;
+      anyPageCouldExist=true;
+      if(await readPage(combo.leagueId,combo.season,page)) continue;
+      if(MAX_REQUESTS!==null&&requestsThisRun>=MAX_REQUESTS){stoppedAtLimit=true;break outer;}
+      try{
+        const data=await fetchPage(apiKey,combo.leagueId,combo.season,page);
+        await savePage(combo.leagueId,combo.season,page,data);
+        requestsThisRun++;
+        console.log(combo.league.name+" "+combo.season+" page "+page+"/"+Number(data.paging?.total||1)+" cached ("+(data.response||[]).length+" player entries).");
+      }catch(error){
+        failed++;
+        console.error(combo.league.name+" "+combo.season+" page "+page+" failed: "+(error instanceof Error?error.message:String(error)));
       }
+      await sleep(REQUEST_GAP_MS);
     }
+    if(!anyPageCouldExist) break;
   }
 
   await rebuildNormalizedOutputs();
