@@ -15,6 +15,9 @@ type Membership = {
 };
 type Participant = { id: string; room_id: string; user_id: string; display_name: string; role: "host" | "manager"; joined_at: string };
 type RoomActionResult = { room_id: string; participant_id: string; membership_id: string; slot_number: number; role: "host" | "member" };
+type AuctionLot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; opened_at: string | null; ends_at: string | null };
+type AuctionPlayer = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null };
+type AuctionBid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };
 
 const money = (n: number) => "£" + Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + "M";
 
@@ -36,6 +39,12 @@ export default function SharedRoomPage() {
   const [room, setRoom] = useState<Room | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
+  const [lots, setLots] = useState<AuctionLot[]>([]);
+  const [activePlayer, setActivePlayer] = useState<AuctionPlayer | null>(null);
+  const [recentBids, setRecentBids] = useState<AuctionBid[]>([]);
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [bidAmount, setBidAmount] = useState("");
+  const [bidBusy, setBidBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -69,7 +78,7 @@ export default function SharedRoomPage() {
       select: "id,host_user_id,name,status,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions",
     }, displayName || "Manager");
     if (!roomRows[0]) throw new Error("This room is no longer available to your session.");
-    const [memberRows, participantRows] = await Promise.all([
+    const [memberRows, participantRows, lotRows] = await Promise.all([
       selectRoomRows<Membership>("memberships", {
         room_id: `eq.${roomId}`,
         select: "id,room_id,participant_id,team_name,slot_number,remaining_purse_millions,squad_count",
@@ -80,10 +89,31 @@ export default function SharedRoomPage() {
         select: "id,room_id,user_id,display_name,role,joined_at",
         order: "joined_at.asc",
       }, displayName || "Manager"),
+      selectRoomRows<AuctionLot>("auction_lots", {
+        room_id: `eq.${roomId}`,
+        select: "id,room_id,player_id,lot_number,status,starting_price_millions,current_bid_millions,current_bidder_membership_id,opened_at,ends_at",
+        order: "lot_number.asc",
+        limit: "2000",
+      }, displayName || "Manager"),
     ]);
+    const activeLot = lotRows.find((lot) => lot.status === "active") ?? null;
+    const activePlayerRows = activeLot ? await selectRoomRows<AuctionPlayer>("football_players", {
+      id: `eq.${activeLot.player_id}`,
+      select: "id,full_name,age,current_team_name,current_league_name,position,photo_url",
+    }, displayName || "Manager") : [];
+    const bidRows = activeLot ? await selectRoomRows<AuctionBid>("auction_bids", {
+      lot_id: `eq.${activeLot.id}`,
+      select: "id,membership_id,amount_millions,placed_at,accepted",
+      order: "placed_at.desc",
+      limit: "10",
+    }, displayName || "Manager") : [];
     setRoom(roomRows[0]);
     setMemberships(memberRows);
     setParticipants(participantRows);
+    setLots(lotRows);
+    setActivePlayer(activePlayerRows[0] ?? null);
+    setRecentBids(bidRows);
+    setRemainingSeconds(activeLot?.ends_at ? Math.max(0, Math.ceil((new Date(activeLot.ends_at).getTime() - Date.now()) / 1000)) : 0);
   }, [roomId, displayName]);
 
   useEffect(() => {
@@ -183,6 +213,28 @@ export default function SharedRoomPage() {
     }
   }
 
+  async function placeBid(amount: number) {
+    if (!room || !currentMembership || !activeLot || !Number.isFinite(amount)) return;
+    setBidBusy(true); setError(""); setNotice("");
+    try {
+      const nextAmount = Number((Number(activeLot.current_bid_millions ?? 0) + (activeLot.current_bid_millions == null ? 0 : Number(room.bid_increment_millions))).toFixed(2));
+      const expected = activeLot.current_bid_millions == null ? Number(activeLot.starting_price_millions) : nextAmount;
+      if (amount !== expected) throw new Error(`The next valid bid is ${money(expected)}.`);
+      await callRoomRpc("place_auction_bid", {
+        p_lot_id: activeLot.id,
+        p_amount_millions: amount,
+        p_request_id: crypto.randomUUID(),
+      }, displayName || "Manager");
+      setNotice(`Bid accepted: ${money(amount)}`);
+      await refreshRoom();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Bid could not be placed.");
+      await refreshRoom().catch(() => undefined);
+    } finally {
+      setBidBusy(false);
+    }
+  }
+
   async function startAuction() {
     if (!roomId || myRole !== "host" || !room || room.status !== "lobby") return;
     setBusy(true); setError(""); setNotice("");
@@ -210,7 +262,33 @@ export default function SharedRoomPage() {
   }
 
   const currentMembership = memberships.find((membership) => membership.id === myMembershipId);
+  const activeLot = lots.find((lot) => lot.status === "active") ?? null;
+  const activeBidder = memberships.find((membership) => membership.id === activeLot?.current_bidder_membership_id);
+  const remainingLots = lots.filter((lot) => lot.status === "queued").length;
   const participantById = useMemo(() => new Map<string, Participant>(participants.map((participant) => [participant.id, participant] as const)), [participants]);
+
+  useEffect(() => {
+    if (room?.status !== "live" || !activeLot?.ends_at) return;
+    const tick = () => setRemainingSeconds(Math.max(0, Math.ceil((new Date(activeLot.ends_at as string).getTime() - Date.now()) / 1000)));
+    tick();
+    const timerId = window.setInterval(tick, 250);
+    return () => window.clearInterval(timerId);
+  }, [room?.status, activeLot?.id, activeLot?.ends_at]);
+
+  useEffect(() => {
+    if (room?.status !== "live" || !activeLot || remainingSeconds > 0) return;
+    let cancelled = false;
+    const settle = async () => {
+      try {
+        await callRoomRpc("settle_auction_lot", { p_lot_id: activeLot.id }, displayName || "Manager");
+        if (!cancelled) await refreshRoom();
+      } catch (cause) {
+        if (!cancelled) setError(cause instanceof Error ? cause.message : "Could not settle the expired lot.");
+      }
+    };
+    void settle();
+    return () => { cancelled = true; };
+  }, [room?.status, activeLot?.id, remainingSeconds, displayName, refreshRoom]);
 
   return (
     <main className="min-h-screen bg-[#e9e8e2] px-4 py-8 text-[#20221e] sm:px-8">
@@ -266,7 +344,7 @@ export default function SharedRoomPage() {
             {inviteUrl && myRole === "host" && <label className="mb-6 grid gap-2 text-xs text-[#77766e]">Invitation link<input readOnly value={inviteUrl} onFocus={e=>e.currentTarget.select()} className="w-full rounded border border-[#d8d5ca] bg-white px-3 py-3 font-mono text-xs text-[#20221e]"/></label>}
             <div role="status" className={`mb-5 rounded border px-4 py-3 text-sm ${room.status === "live" ? "border-green-300 bg-green-50 text-green-900" : "border-[#d8d5ca] bg-[#f2f0e9] text-[#77766e]"}`}>
               <strong>{room.status === "live" ? "AUCTION STARTED" : "LOBBY OPEN"}</strong>
-              <p className="mt-1">{room.status === "live" ? "The host has started this room. The live auction floor still needs to be connected to shared lots and bids." : myRole === "host" ? `${memberships.length} of ${room.manager_count} managers joined. Fill every slot to enable Start Auction.` : "Waiting for the host to start the auction."}</p>
+              <p className="mt-1">{room.status === "live" ? "The shared auction floor is active. Bids, lot deadlines and settlement are stored in Supabase." : myRole === "host" ? `${memberships.length} of ${room.manager_count} managers joined. Fill every slot to enable Start Auction.` : "Waiting for the host to start the auction."}</p>
             </div>
             <div className="mb-6 grid gap-3 sm:grid-cols-3">
               <div className="rounded bg-[#f2f0e9] p-4"><p className="text-[10px] text-[#77766e]">TEAM PURSE</p><strong className="mt-1 block text-xl">{money(Number(room.purse_millions))}</strong></div>
@@ -281,7 +359,33 @@ export default function SharedRoomPage() {
               })}
               {Array.from({ length: Math.max(0, room.manager_count - memberships.length) }, (_, index) => <div key={`waiting-${index}`} className="flex items-center gap-3 rounded border border-dashed border-[#d8d5ca] px-4 py-3 text-sm text-[#77766e]"><Users size={14}/>Waiting for manager {memberships.length + index + 1}</div>)}
             </div>
-            <div className="mt-6 rounded border border-[#d8d5ca] bg-[#f2f0e9] p-4 text-sm"><strong className="block">Invite flow is connected; bidding is not yet shared.</strong><p className="mt-1 text-[#77766e]">This confirms both guests can join the same secured room. The current auction floor still uses browser-local demo state, so we must connect lots, bids, timers and settlement to the database before treating a two-person auction as a valid end-to-end test.</p></div>
+            {room.status === "live" && activeLot && (
+              <section className="mt-6 rounded border border-[#d8d5ca] bg-white p-5 sm:p-7">
+                <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                  <div><p className="font-mono text-[10px] tracking-widest text-[#77766e]">LIVE LOT {activeLot.lot_number}</p><h2 className="mt-2 font-serif text-3xl">{activePlayer?.full_name ?? "Loading player…"}</h2><p className="mt-1 text-sm text-[#77766e]">{[activePlayer?.current_team_name, activePlayer?.current_league_name, activePlayer?.position, activePlayer?.age ? `Age ${activePlayer.age}` : null].filter(Boolean).join(" · ")}</p></div>
+                  <div className="min-w-28 rounded bg-[#f2f0e9] px-4 py-3 text-center"><span className="block text-[10px] tracking-wider text-[#77766e]">TIME LEFT</span><strong className="font-mono text-3xl">{String(Math.floor(remainingSeconds / 60)).padStart(2,"0")}:{String(remainingSeconds % 60).padStart(2,"0")}</strong></div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded bg-[#f2f0e9] p-4"><span className="text-[10px] text-[#77766e]">CURRENT BID</span><strong className="mt-1 block text-2xl">{activeLot.current_bid_millions == null ? "No bids" : money(Number(activeLot.current_bid_millions))}</strong></div>
+                  <div className="rounded bg-[#f2f0e9] p-4"><span className="text-[10px] text-[#77766e]">LEADING TEAM</span><strong className="mt-1 block text-lg">{activeBidder?.team_name ?? "—"}</strong></div>
+                  <div className="rounded bg-[#f2f0e9] p-4"><span className="text-[10px] text-[#77766e]">LOTS REMAINING</span><strong className="mt-1 block text-2xl">{remainingLots + 1}</strong></div>
+                </div>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {[0,1,2].map((step) => {
+                    const amount = Number(((activeLot.current_bid_millions == null ? Number(activeLot.starting_price_millions) : Number(activeLot.current_bid_millions) + Number(room.bid_increment_millions)) + step * Number(room.bid_increment_millions)).toFixed(2));
+                    const isMyLead = activeLot.current_bidder_membership_id === currentMembership?.id;
+                    return <button key={step} disabled={!currentMembership || bidBusy || remainingSeconds <= 0 || isMyLead || Number(currentMembership.remaining_purse_millions) < amount || currentMembership.squad_count >= room.squad_size} onClick={() => void placeBid(amount)} className="rounded bg-[#9d321c] px-4 py-3 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{bidBusy ? "PLACING…" : `BID ${money(amount)}`}</button>;
+                  })}
+                  <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void placeBid(Number(bidAmount)); }}>
+                    <input aria-label="Custom bid in millions" className="w-36 rounded border border-[#d8d5ca] px-3 py-2 text-sm" type="number" min="0.25" step="0.25" value={bidAmount} onChange={(event) => setBidAmount(event.target.value)} placeholder="Custom £M"/>
+                    <button disabled={!bidAmount || bidBusy || remainingSeconds <= 0} className="rounded border border-[#9d321c] px-4 py-2 text-xs font-semibold text-[#9d321c] disabled:opacity-40">BID</button>
+                  </form>
+                </div>
+                <div className="mt-6"><h3 className="mb-2 font-serif text-lg">Recent bids</h3>{recentBids.length ? <ol className="grid gap-2">{recentBids.map((bid) => <li key={bid.id} className="flex justify-between rounded border border-[#e4e1d8] px-3 py-2 text-sm"><span>{memberships.find((membership) => membership.id === bid.membership_id)?.team_name ?? "Manager"}{activeLot.current_bidder_membership_id === bid.membership_id && Number(activeLot.current_bid_millions) === Number(bid.amount_millions) ? " · Leading" : ""}</span><strong>{money(Number(bid.amount_millions))}</strong></li>)}</ol> : <p className="text-sm text-[#77766e]">No bids yet. Opening price: {money(Number(activeLot.starting_price_millions))}.</p>}</div>
+              </section>
+            )}
+            {room.status === "live" && !activeLot && <div className="mt-6 rounded border border-[#d8d5ca] bg-[#f2f0e9] p-5"><strong>{room.status === "completed" ? "Auction complete" : "Preparing next lot…"}</strong><p className="mt-1 text-sm text-[#77766e]">The database is advancing the shared auction queue.</p></div>}
+            <div className="mt-6 rounded border border-[#d8d5ca] bg-[#f2f0e9] p-4 text-sm"><strong className="block">Shared auction state</strong><p className="mt-1 text-[#77766e]">This floor reads the active lot and recent bids from Supabase. The server validates each bid and settles expired lots transactionally; all connected managers refresh the same persisted state.</p></div>
             {currentMembership && <p className="mt-4 text-xs text-[#77766e]">You are in slot {currentMembership.slot_number} · {currentMembership.team_name}.</p>}
           </section>
         )}
