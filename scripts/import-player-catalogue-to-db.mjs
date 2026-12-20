@@ -61,14 +61,6 @@ async function loadEnvLocal() {
 }
 
 async function main() {
-  await loadEnvLocal();
-  const base = requiredEnv("SUPABASE_URL").replace(/\/$/, "");
-  const key = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
-  if (!/^https:\/\//.test(base)) throw new Error("SUPABASE_URL must be an HTTPS project URL.");
-  if (key.startsWith("sb_publishable_") || key.startsWith("eyJ")) {
-    throw new Error("Use a server-side Supabase service-role/secret key, never a publishable/anon key.");
-  }
-
   const profiles = await readNdjson("players.ndjson");
   const records = await readNdjson("competition-records.ndjson");
   const selection = JSON.parse(await readFile(path.join(OUTPUT, "selection-report.json"), "utf8"));
@@ -128,6 +120,14 @@ async function main() {
   if (!APPLY) {
     console.log("Dry run only. Review the counts, then rerun with --apply to write to Supabase.");
     return;
+  }
+
+  await loadEnvLocal();
+  const base = requiredEnv("SUPABASE_URL").replace(/\/$/, "");
+  const key = requiredEnv("SUPABASE_SERVICE_ROLE_KEY");
+  if (!/^https:\/\//.test(base)) throw new Error("SUPABASE_URL must be an HTTPS project URL.");
+  if (key.startsWith("sb_publishable_") || key.startsWith("eyJ")) {
+    throw new Error("Use a server-side Supabase service-role/secret key, never a publishable/anon key.");
   }
 
   // Upsert profiles first, keyed by the provider's stable player ID.
