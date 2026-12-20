@@ -11,7 +11,7 @@ type Membership = { id: string; room_id: string; participant_id: string; team_na
 type Lot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; ends_at: string | null; closed_at: string | null };
 type Player = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null };
 type Bid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };
-type Sale = { id: string; player_id: string; sale_price_millions: number; sold_at: string; buyer_membership_id: string };
+type Sale = { id: string; player_id: string; player_name: string; team_name: string; sale_price_millions: number; sold_at: string };
 type SquadPlayer = { id: string; full_name: string; age: number | null; position: string | null; photo_url: string | null; sale_price_millions: number };
 
 const SESSION_KEY = "draftledger.room.session.v1";
@@ -36,7 +36,7 @@ export default function AuctionFloorPage() {
   const [loading, setLoading] = useState(true);
   const [transitionRemaining, setTransitionRemaining] = useState(0);
   const seenBidIds = useRef<Set<string> | null>(null);
-  const previousLotStatuses = useRef<Map<string, string> | null>(null);
+  const lastSaleId = useRef<string | null>(null);
   const settlementInFlight = useRef(false);
   const advanceInFlight = useRef(false);
   const toastTimer = useRef<number | null>(null);
@@ -65,11 +65,12 @@ export default function AuctionFloorPage() {
       selectRoomRows<Lot>("auction_lots", { room_id: `eq.${saved.roomId}`, select: "id,room_id,player_id,lot_number,status,starting_price_millions,current_bid_millions,current_bidder_membership_id,ends_at,closed_at", order: "lot_number.asc", limit: "2000" }, saved.displayName),
     ]);
     const active = lotRows.find(lot => lot.status === "active") ?? null;
-    const [players, bidRows, saleRows] = active ? await Promise.all([
-      selectRoomRows<Player>("football_players", { id: `eq.${active.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url" }, saved.displayName),
-      selectRoomRows<Bid>("auction_bids", { lot_id: `eq.${active.id}`, select: "id,membership_id,amount_millions,placed_at,accepted", order: "placed_at.desc", limit: "30" }, saved.displayName),
+    const [players, bidRows, saleRows, latestSale] = await Promise.all([
+      active ? selectRoomRows<Player>("football_players", { id: `eq.${active.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url" }, saved.displayName) : Promise.resolve([] as Player[]),
+      active ? selectRoomRows<Bid>("auction_bids", { lot_id: `eq.${active.id}`, select: "id,membership_id,amount_millions,placed_at,accepted", order: "placed_at.desc", limit: "30" }, saved.displayName) : Promise.resolve([] as Bid[]),
       selectRoomRows<Sale>("auction_sales", { buyer_membership_id: `eq.${saved.membershipId}`, select: "id,player_id,sale_price_millions,sold_at,buyer_membership_id", order: "sold_at.desc", limit: "100" }, saved.displayName),
-    ]) : [[], [], await selectRoomRows<Sale>("auction_sales", { buyer_membership_id: `eq.${saved.membershipId}`, select: "id,player_id,sale_price_millions,sold_at,buyer_membership_id", order: "sold_at.desc", limit: "100" }, saved.displayName)] as [Player[], Bid[], Sale[]];
+      callRoomRpc<Sale | null>("get_latest_auction_sale", { p_room_id: saved.roomId }, saved.displayName),
+    ]);
 
     if (seenBidIds.current === null) seenBidIds.current = new Set(bidRows.map(b => b.id));
     else {
@@ -84,18 +85,14 @@ export default function AuctionFloorPage() {
       }
       bidRows.forEach(b => seenBidIds.current?.add(b.id));
     }
-    const oldStatuses = previousLotStatuses.current;
-    if (oldStatuses) {
-      const newlySold = lotRows.find(lot => lot.status === "sold" && oldStatuses.get(lot.id) === "active");
-      if (newlySold) {
-        const soldPlayerRows = await selectRoomRows<Player>("football_players", { id: `eq.${newlySold.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url" }, saved.displayName);
-        const winningTeam = members.find(m => m.id === newlySold.current_bidder_membership_id)?.team_name;
-        setSaleMessage(soldPlayerRows[0] ? `${soldPlayerRows[0].full_name} is sold to ${winningTeam ?? "the winning team"} for ${money(Number(newlySold.current_bid_millions ?? 0))}.` : `Player sold to ${winningTeam ?? "the winning team"}.`);
+    if (latestSale?.id) {
+      if (lastSaleId.current && lastSaleId.current !== latestSale.id) {
+        setSaleMessage(latestSale.player_name + " is sold to " + latestSale.team_name + " for " + money(Number(latestSale.sale_price_millions)) + ".");
         if (saleTimer.current) window.clearTimeout(saleTimer.current);
         saleTimer.current = window.setTimeout(() => setSaleMessage(""), 10000);
       }
+      lastSaleId.current = latestSale.id;
     }
-    previousLotStatuses.current = new Map(lotRows.map(lot => [lot.id, lot.status]));
     const salePlayerIds = saleRows.map(s => s.player_id);
     const squadPlayers = salePlayerIds.length ? await selectRoomRows<Player>("football_players", { id: `in.(${salePlayerIds.join(",")})`, select: "id,full_name,age,position,photo_url" }, saved.displayName) : [];
     const priceByPlayer = new Map(saleRows.map(s => [s.player_id, Number(s.sale_price_millions)]));
