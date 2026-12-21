@@ -22,7 +22,7 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Run ESLint (flat config)
+      - name: Run ESLint
         run: npm run lint
       - name: Check TypeScript types
         run: npx tsc --noEmit
