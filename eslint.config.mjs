@@ -1,14 +1,11 @@
 import { globalIgnores } from "eslint/config";
 import { createRequire } from "node:module";
+import { FlatCompat } from "@eslint/eslintrc";
 
 const require = createRequire(import.meta.url);
-const { FlatCompat } = require("@eslint/eslintrc");
-
 const compat = new FlatCompat({
   baseDirectory: process.cwd(),
   resolvePluginsRelativeTo: process.cwd(),
-  recommendedConfig: require("eslint/conf/eslint-recommended"),
-  allConfig: require("eslint/conf/eslint-all"),
 });
 
 export default [
