@@ -30,7 +30,7 @@ export default function SharedRoomPage() {
   const [managerCount, setManagerCount] = useState(2);
   const [purse, setPurse] = useState(500);
   const [squadSize, setSquadSize] = useState(25);
-  const [timer, setTimer] = useState(30);
+  const [timer, setTimer] = useState(15);
   const [increment, setIncrement] = useState(0.5);
   const [inviteInput, setInviteInput] = useState("");
   const [isInviteLanding, setIsInviteLanding] = useState(false);
@@ -78,7 +78,7 @@ export default function SharedRoomPage() {
     if (Number.isInteger(count) && count >= 2 && count <= 8) setManagerCount(count);
     if (Number.isFinite(roomPurse) && roomPurse > 0) setPurse(roomPurse);
     if (Number.isInteger(size) && size >= 2 && size <= 40) setSquadSize(size);
-    if ([15, 20, 30, 45, 60].includes(bidTimer)) setTimer(bidTimer);
+    if (bidTimer === 15) setTimer(15);
     if ([0.25, 0.5, 1].includes(bidIncrement)) setIncrement(bidIncrement);
     const savedRoomId = params.get("roomId");
     if (savedRoomId) {
