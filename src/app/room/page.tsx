@@ -53,10 +53,22 @@ export default function SharedRoomPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
-  const inviteUrl = useMemo(() => inviteToken && typeof window !== "undefined" ? `${window.location.origin}/room?invite=${inviteToken}` : "", [inviteToken, roomId]);
+  const inviteUrl = useMemo(() => inviteToken && typeof window !== "undefined" ? `${window.location.origin}/join?invite=${inviteToken}` : "", [inviteToken, roomId]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);\n    if (params.get("setup") === "host") {\n      try {\n        const draft = JSON.parse(window.sessionStorage.getItem("draftledger.room.setup.v1") ?? "null") as { displayName?: string; teamName?: string; roomName?: string } | null;\n        if (draft) {\n          if (typeof draft.displayName === "string") setDisplayName(draft.displayName);\n          if (typeof draft.teamName === "string") setTeamName(draft.teamName);\n          if (typeof draft.roomName === "string") setRoomName(draft.roomName);\n        }\n      } catch {\n        window.sessionStorage.removeItem("draftledger.room.setup.v1");\n      }\n    }
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("setup") === "host") {
+      try {
+        const draft = JSON.parse(window.sessionStorage.getItem("draftledger.room.setup.v1") ?? "null") as { displayName?: string; teamName?: string; roomName?: string } | null;
+        if (draft) {
+          if (typeof draft.displayName === "string") setDisplayName(draft.displayName);
+          if (typeof draft.teamName === "string") setTeamName(draft.teamName);
+          if (typeof draft.roomName === "string") setRoomName(draft.roomName);
+        }
+      } catch {
+        window.sessionStorage.removeItem("draftledger.room.setup.v1");
+      }
+    }
     const count = Number(params.get("managerCount"));
     const roomPurse = Number(params.get("purse"));
     const size = Number(params.get("squadSize"));
@@ -69,9 +81,8 @@ export default function SharedRoomPage() {
     if ([0.25, 0.5, 1].includes(bidIncrement)) setIncrement(bidIncrement);
     const token = params.get("invite") ?? "";
     if (token) {
-      setIsInviteLanding(true);
-      setInviteToken(token);
-      setInviteInput(window.location.href);
+      router.replace(`/join?invite=${encodeURIComponent(token)}`);
+      return;
     }
   }, []);
 
