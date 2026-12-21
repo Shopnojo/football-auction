@@ -145,19 +145,57 @@ export default function AuctionFloorPage() {
     if (!saved) return;
     let active = true;
     let inFlight = false;
+    let retryTimer: number | null = null;
+    let retryDelay = 1500;
     const run = async () => {
-      if (inFlight || document.visibilityState !== "visible") return;
+      if (!active || inFlight || document.visibilityState !== "visible") return;
       inFlight = true;
-      try { await refresh(); if (active) setError(""); }
-      catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "Could not refresh auction state."); }
-      finally { inFlight = false; }
+      try {
+        await refresh();
+        if (!active) return;
+        setError("");
+        retryDelay = 1500;
+        if (retryTimer !== null) {
+          window.clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+      } catch (cause) {
+        if (!active) return;
+        const message = cause instanceof Error ? cause.message : "Could not refresh auction state.";
+        setError(message);
+        // Recover quickly after a transient network failure; do not create a new guest identity.
+        if (retryTimer === null) {
+          retryTimer = window.setTimeout(() => {
+            retryTimer = null;
+            retryDelay = Math.min(retryDelay * 2, 15000);
+            void run();
+          }, retryDelay);
+        }
+      } finally {
+        inFlight = false;
+      }
     };
+    const onOnline = () => { retryDelay = 1000; if (retryTimer !== null) window.clearTimeout(retryTimer); retryTimer = null; void run(); };
+    const onOffline = () => { if (active) setError("You're offline. DraftLedger will retry when the connection returns."); };
     void run();
     const id = window.setInterval(() => void run(), 1200);
     const visible = () => { if (document.visibilityState === "visible") void run(); };
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("focus", visible);
-    return () => { active = false; window.clearInterval(id); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", visible); if (toastTimer.current) window.clearTimeout(toastTimer.current); if (saleTimer.current) window.clearTimeout(saleTimer.current); if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current); };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("focus", visible);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      if (saleTimer.current) window.clearTimeout(saleTimer.current);
+      if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current);
+    };
   }, [saved, refresh]);
 
   const activeLot = useMemo(() => lots.find(lot => lot.status === "active") ?? null, [lots]);
