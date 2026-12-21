@@ -14,7 +14,7 @@ type Membership = {
   id: string; room_id: string; participant_id: string; team_name: string; slot_number: number;
   remaining_purse_millions: number; squad_count: number;
 };
-type Participant = { id: string; room_id: string; user_id: string; display_name: string; role: "host" | "manager"; joined_at: string };
+type Participant = { id: string; room_id: string; user_id: string; display_name: string; role: "host" | "manager"; joined_at: string; removed_at?: string | null };
 type RoomActionResult = { room_id: string; participant_id: string; membership_id: string; slot_number: number; role: "host" | "member" };
 type AuctionLot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; opened_at: string | null; ends_at: string | null };
 type AuctionPlayer = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null };
@@ -91,7 +91,7 @@ export default function SharedRoomPage() {
       }, displayName || "Manager"),
       selectRoomRows<Participant>("participants", {
         room_id: `eq.${roomId}`,
-        select: "id,room_id,user_id,display_name,role,joined_at",
+        select: "id,room_id,user_id,display_name,role,joined_at,removed_at",
         order: "joined_at.asc",
       }, displayName || "Manager"),
       selectRoomRows<AuctionLot>("auction_lots", {
@@ -242,6 +242,25 @@ export default function SharedRoomPage() {
     }
   }
 
+  async function removeParticipant(participant: Participant) {
+    if (myRole !== "host" || !roomId || participant.role === "host" || participant.removed_at) return;
+    const confirmed = window.confirm(`Remove ${participant.display_name} from this auction? Their purchase and bid history will be preserved.`);
+    if (!confirmed) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await callRoomRpc("remove_auction_participant", {
+        p_room_id: roomId,
+        p_participant_id: participant.id,
+      }, displayName || "Host");
+      await refreshRoom();
+      setNotice(`${participant.display_name} was removed. Their auction history remains intact.`);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not remove this participant.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function startAuction() {
     if (!roomId || myRole !== "host" || !room || room.status !== "countdown" || remainingSeconds > 0) return;
     setBusy(true); setError(""); setNotice("");
@@ -380,7 +399,8 @@ export default function SharedRoomPage() {
             <div className="grid gap-2 sm:grid-cols-2">
               {memberships.map((membership) => {
                 const person = participantById.get(membership.participant_id);
-                return <div key={membership.id} className="flex items-center justify-between rounded border border-[#d8d5ca] px-4 py-3"><div><strong className="block text-sm">{membership.team_name}</strong><span className="text-xs text-[#77766e]">{person?.display_name ?? "Manager"}{person?.role === "host" ? " · Host" : ""}</span></div><span className="font-mono text-[10px] text-[#77766e]">SLOT {membership.slot_number}</span></div>;
+                const removed = Boolean(person?.removed_at);
+                return <div key={membership.id} className={`flex items-center justify-between gap-3 rounded border border-[#d8d5ca] px-4 py-3 ${removed ? "opacity-55" : ""}`}><div><strong className="block text-sm">{membership.team_name}</strong><span className="text-xs text-[#77766e]">{person?.display_name ?? "Manager"}{person?.role === "host" ? " · Host" : ""}{removed ? " · Removed" : ""}</span></div><div className="flex items-center gap-3"><span className="font-mono text-[10px] text-[#77766e]">SLOT {membership.slot_number}</span>{myRole === "host" && room && ["lobby","countdown","live","paused"].includes(room.status) && person && person.role !== "host" && !removed && <button disabled={busy} onClick={() => void removeParticipant(person)} className="rounded border border-[#9d321c]/40 px-2 py-1 text-[10px] font-semibold text-[#9d321c] disabled:opacity-40" aria-label={`Remove ${person.display_name}`}>REMOVE</button>}</div></div>;
               })}
               {Array.from({ length: Math.max(0, room.manager_count - memberships.length) }, (_, index) => <div key={`waiting-${index}`} className="flex items-center gap-3 rounded border border-dashed border-[#d8d5ca] px-4 py-3 text-sm text-[#77766e]"><Users size={14}/>Waiting for manager {memberships.length + index + 1}</div>)}
             </div>
