@@ -9,7 +9,7 @@ type SavedSession = { roomId: string; membershipId: string; role: "host" | "memb
 type Room = { id: string; name: string; status: string; manager_count: number; purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number; next_lot_at: string | null; pause_requested?: boolean };
 type Membership = { id: string; room_id: string; participant_id: string; team_name: string; slot_number: number; remaining_purse_millions: number; squad_count: number };
 type Lot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; ends_at: string | null; closed_at: string | null };
-type Player = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null };
+type Player = { id: string; full_name: string; age: number | null; nationality?: string | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null };
 type Bid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };
 type Sale = { id: string; player_id: string; player_name: string; team_name: string; sale_price_millions: number; sold_at: string };
 type SquadPlayer = { id: string; full_name: string; age: number | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null; sale_price_millions: number };
@@ -25,6 +25,16 @@ const positionOrder = (position: string | null) => ["GK","DEF","MID","FWD"].inde
 const SESSION_KEY = "draftledger.room.session.v1";
 const money = (n: number) => "£" + Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + "M";
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "FC";
+
+const NATIONALITY_CODES: Record<string, string> = {
+  argentina:"AR", australia:"AU", austria:"AT", belgium:"BE", brazil:"BR", cameroon:"CM", canada:"CA", chile:"CL", china:"CN", colombia:"CO", croatia:"HR", "côte d'ivoire":"CI", "ivory coast":"CI", denmark:"DK", egypt:"EG", england:"GB", finland:"FI", france:"FR", germany:"DE", ghana:"GH", greece:"GR", hungary:"HU", iceland:"IS", india:"IN", iran:"IR", iraq:"IQ", ireland:"IE", israel:"IL", italy:"IT", jamaica:"JM", japan:"JP", mexico:"MX", morocco:"MA", netherlands:"NL", "new zealand":"NZ", nigeria:"NG", norway:"NO", paraguay:"PY", peru:"PE", poland:"PL", portugal:"PT", romania:"RO", "saudi arabia":"SA", senegal:"SN", serbia:"RS", slovakia:"SK", slovenia:"SI", "south africa":"ZA", "south korea":"KR", "korea republic":"KR", spain:"ES", sweden:"SE", switzerland:"CH", tunisia:"TN", turkey:"TR", ukraine:"UA", "united states":"US", usa:"US", uruguay:"UY", venezuela:"VE", wales:"GB", scotland:"GB", "democratic republic of the congo":"CD", "dr congo":"CD", "congo dr":"CD", "bosnia and herzegovina":"BA", "czech republic":"CZ", czechia:"CZ", "north macedonia":"MK", "cape verde":"CV", mali:"ML", algeria:"DZ", angola:"AO", "burkina faso":"BF", "equatorial guinea":"GQ", gabon:"GA", guinea:"GN", "guinea-bissau":"GW", kenya:"KE", kosovo:"XK", montenegro:"ME", "republic of ireland":"IE", "trinidad and tobago":"TT", "united arab emirates":"AE", uzbekistan:"UZ", zambia:"ZM", zimbabwe:"ZW"
+};
+const nationalityFlag = (nationality?: string | null) => {
+  const key = nationality?.trim().toLocaleLowerCase();
+  const code = key ? NATIONALITY_CODES[key] : undefined;
+  if (!code) return null;
+  return code === "XK" ? "🇽🇰" : String.fromCodePoint(...code.split("").map(letter => 127397 + letter.charCodeAt(0)));
+};
 
 export default function AuctionFloorPage() {
   const [saved, setSaved] = useState<SavedSession | null>(null);
@@ -79,11 +89,11 @@ export default function AuctionFloorPage() {
     const active = lotRows.find(lot => lot.status === "active") ?? null;
     const nextQueued = lotRows.find(lot => lot.status === "queued") ?? null;
     const [players, bidRows, saleRows, latestSale, nextPlayers] = await Promise.all([
-      active ? selectRoomRows<Player>("player_catalogue_with_rating", { id: `eq.${active.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url,five_season_average_rating,rating_seasons_available" }, saved.displayName) : Promise.resolve([] as Player[]),
+      active ? selectRoomRows<Player>("player_catalogue_with_rating", { id: `eq.${active.player_id}`, select: "id,full_name,age,nationality,current_team_name,current_league_name,position,photo_url,five_season_average_rating,rating_seasons_available" }, saved.displayName) : Promise.resolve([] as Player[]),
       active ? selectRoomRows<Bid>("auction_bids", { lot_id: `eq.${active.id}`, select: "id,membership_id,amount_millions,placed_at,accepted", order: "placed_at.desc", limit: "30" }, saved.displayName) : Promise.resolve([] as Bid[]),
       selectRoomRows<Sale>("auction_sales", { buyer_membership_id: `eq.${saved.membershipId}`, select: "id,player_id,sale_price_millions,sold_at,buyer_membership_id", order: "sold_at.desc", limit: "100" }, saved.displayName),
       callRoomRpc<Sale | null>("get_latest_auction_sale", { p_room_id: saved.roomId }, saved.displayName),
-      !active && nextQueued ? selectRoomRows<Player>("player_catalogue_with_rating", { id: `eq.${nextQueued.player_id}`, select: "id,full_name,age,current_team_name,current_league_name,position,photo_url,five_season_average_rating,rating_seasons_available" }, saved.displayName) : Promise.resolve([] as Player[]),
+      !active && nextQueued ? selectRoomRows<Player>("player_catalogue_with_rating", { id: `eq.${nextQueued.player_id}`, select: "id,full_name,age,nationality,current_team_name,current_league_name,position,photo_url,five_season_average_rating,rating_seasons_available" }, saved.displayName) : Promise.resolve([] as Player[]),
     ]);
 
     if (seenBidIds.current === null) seenBidIds.current = new Set(bidRows.map(b => b.id));
@@ -331,8 +341,7 @@ export default function AuctionFloorPage() {
                 <div className="relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#e8e5dc]">{player?.photo_url ? <img src={player.photo_url} alt={player.full_name} className="h-full w-full object-cover" /> : <div className="grid h-24 w-24 place-items-center rounded-full bg-[#d8d5ca] text-4xl text-[#77766e]"><Gavel size={42}/></div>}</div>
                 <p className="mt-2 text-[10px] uppercase tracking-[.2em] text-[#89867c]">Player on the block</p>
               </div>
-              <div className="min-w-0">
-                <p className="mb-3 font-mono text-[10px] tracking-[.18em] text-[#89867c]">PLAYER PROFILE</p>
+              <div className="player-profile-panel min-w-0">\n                {nationalityFlag(player?.nationality) && <span className="player-flag-watermark" aria-hidden="true">{nationalityFlag(player?.nationality)}</span>}\n                <p className="mb-3 font-mono text-[10px] tracking-[.18em] text-[#89867c]">PLAYER PROFILE</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Age</span><strong>{player?.age ?? "—"}</strong></div>
                   <div className="rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Position</span><strong>{player?.position ?? "—"}</strong></div>
