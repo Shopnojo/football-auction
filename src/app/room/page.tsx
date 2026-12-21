@@ -30,8 +30,6 @@ export default function SharedRoomPage() {
   const [managerCount, setManagerCount] = useState(2);
   const [purse, setPurse] = useState(500);
   const [squadSize, setSquadSize] = useState(25);
-  const [timer, setTimer] = useState(15);
-  const [increment, setIncrement] = useState(0.5);
   const [inviteInput, setInviteInput] = useState("");
   const [isInviteLanding, setIsInviteLanding] = useState(false);
   const [inviteToken, setInviteToken] = useState("");
