@@ -6,14 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint .",
     "test": "node --test scripts/lib/competition-record-key.test.mjs scripts/lib/player-normalizer.test.mjs scripts/lib/season-rating-aggregation.test.mjs scripts/lib/catalogue-selection.test.mjs",
     "import:players": "node scripts/import-player-catalogue.mjs",
     "audit:players": "node scripts/audit-player-catalogue.mjs",
     "plan:player-import": "node scripts/plan-player-import.mjs",
     "import:players:db": "node scripts/import-player-catalogue-to-db.mjs",
     "ratings:season": "node scripts/aggregate-player-season-ratings.mjs",
-    "ratings:season:apply": "node scripts/aggregate-player-season-ratings.mjs --apply"
+    "ratings:season:apply": "node scripts/aggregate-player-season-ratings.mjs --apply",
+    "build:verified": "npm run lint && npx tsc --noEmit && npm test && next build"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.0",
