@@ -24,6 +24,16 @@ const positionGroup = (position: string | null) => {
 const positionOrder = (position: string | null) => ["GK","DEF","MID","FWD"].indexOf(positionGroup(position));
 const SESSION_KEY = "draftledger.room.session.v1";
 const money = (n: number) => "£" + Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + "M";
+
+function triggerHaptic(pattern: number | number[]) {
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    // Haptics are optional and must never interrupt auction actions.
+  }
+}
 const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase() ?? "").join("") || "FC";
 
 const NATIONALITY_CODES: Record<string, string> = {
@@ -114,11 +124,7 @@ export default function AuctionFloorPage() {
         setSaleMessage(latestSale.player_name + " is sold to " + latestSale.team_name + " for " + money(Number(latestSale.sale_price_millions)) + ".");
         setSaleCelebration(latestSale);
         // Vibration is best-effort: unsupported browsers or denied device APIs must not interrupt sale feedback.
-        try {
-          if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
-            navigator.vibrate([70, 35, 140]);
-          }
-        } catch { /* Haptics are optional; the visual announcement remains available. */ }
+        triggerHaptic([70, 35, 140]);
         if (saleTimer.current) window.clearTimeout(saleTimer.current);
         if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current);
         saleTimer.current = window.setTimeout(() => setSaleMessage(""), 10000);
@@ -286,6 +292,7 @@ export default function AuctionFloorPage() {
     setPendingCount(n => n + 1);
     try {
       await callRoomRpc("place_auction_bid", { p_lot_id: activeLot.id, p_amount_millions: amount, p_request_id: crypto.randomUUID() }, saved.displayName);
+      triggerHaptic(35);
       setCustomBid("");
       await refresh();
     } catch (cause) {
