@@ -60,22 +60,37 @@ async function authRequest(path: string, body: Record<string, unknown>): Promise
   return payload;
 }
 
-export async function ensureAnonymousSession(displayName: string): Promise<AuthSession> {
-  const existing = readStoredSession();
-  if (existing?.access_token && existing?.refresh_token && existing.expires_at > Math.floor(Date.now() / 1000) + 60) {
+async function refreshStoredSession(existing: AuthSession): Promise<AuthSession> {
+  if (existing.access_token && existing.refresh_token && existing.expires_at > Math.floor(Date.now() / 1000) + 60) {
     return existing;
   }
-  if (existing?.refresh_token) {
-    if (!refreshInFlight) {
-      refreshInFlight = authRequest("token?grant_type=refresh_token", { refresh_token: existing.refresh_token })
-        .then((response) => storeSession(response))
-        .finally(() => { refreshInFlight = null; });
-    }
-    try {
-      return await refreshInFlight;
-    } catch {
-      throw new Error("Your guest session could not be refreshed. Your room membership is tied to this guest identity, so do not clear the site data. Try returning to the same browser; if refresh continues to fail, the guest account may need recovery.");
-    }
+  if (!existing.refresh_token) {
+    throw new Error("The saved guest session is incomplete. Return to the original browser session or contact the room host.");
+  }
+  if (!refreshInFlight) {
+    refreshInFlight = authRequest("token?grant_type=refresh_token", { refresh_token: existing.refresh_token })
+      .then((response) => storeSession(response))
+      .finally(() => { refreshInFlight = null; });
+  }
+  try {
+    return await refreshInFlight;
+  } catch {
+    throw new Error("Your guest session could not be refreshed. Room membership is tied to this guest identity. Do not clear site data; return to the same browser and try again.");
+  }
+}
+
+export async function restoreAnonymousSession(): Promise<AuthSession> {
+  const existing = readStoredSession();
+  if (!existing?.user?.id || !existing.refresh_token) {
+    throw new Error("Your saved guest identity is missing. For security, DraftLedger cannot create a new identity and silently attach it to your existing team. Return to the original browser session.");
+  }
+  return refreshStoredSession(existing);
+}
+
+export async function ensureAnonymousSession(displayName: string): Promise<AuthSession> {
+  const existing = readStoredSession();
+  if (existing?.user?.id && existing.refresh_token) {
+    return refreshStoredSession(existing);
   }
   return storeSession(await authRequest("signup", { data: { display_name: displayName.trim().slice(0, 40) } }));
 }
