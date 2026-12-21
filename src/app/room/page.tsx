@@ -56,7 +56,7 @@ export default function SharedRoomPage() {
   const inviteUrl = useMemo(() => inviteToken && typeof window !== "undefined" ? `${window.location.origin}/room?invite=${inviteToken}` : "", [inviteToken, roomId]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
+    const params = new URLSearchParams(window.location.search);\n    if (params.get("setup") === "host") {\n      try {\n        const draft = JSON.parse(window.sessionStorage.getItem("draftledger.room.setup.v1") ?? "null") as { displayName?: string; teamName?: string; roomName?: string } | null;\n        if (draft) {\n          if (typeof draft.displayName === "string") setDisplayName(draft.displayName);\n          if (typeof draft.teamName === "string") setTeamName(draft.teamName);\n          if (typeof draft.roomName === "string") setRoomName(draft.roomName);\n        }\n      } catch {\n        window.sessionStorage.removeItem("draftledger.room.setup.v1");\n      }\n    }
     const count = Number(params.get("managerCount"));
     const roomPurse = Number(params.get("purse"));
     const size = Number(params.get("squadSize"));
@@ -170,7 +170,7 @@ export default function SharedRoomPage() {
         p_team_name: teamName.trim(),
         p_invite_token_hash: tokenHash,
       }, displayName);
-      window.localStorage.setItem("draftledger.room.session.v1", JSON.stringify({ roomId: result.room_id, membershipId: result.membership_id, role: "host", displayName: displayName.trim(), inviteToken: token }));
+      window.localStorage.setItem("draftledger.room.session.v1", JSON.stringify({ roomId: result.room_id, membershipId: result.membership_id, role: "host", displayName: displayName.trim(), inviteToken: token }));\n      window.sessionStorage.removeItem("draftledger.room.setup.v1");
       setInviteToken(token);
       setMyMembershipId(result.membership_id);
       setMyRole("host");
