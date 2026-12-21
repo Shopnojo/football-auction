@@ -78,3 +78,17 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .player-card-enter{animation:player-card-enter .48s cubic-bezier(.2,.75,.25,1) both;transform-origin:50% 35%}
 @keyframes player-card-enter{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(prefers-reduced-motion:reduce){.player-card-enter{animation:none!important}}
+
+
+/* Current bid intensity scales with the live auction price. */
+.current-price-panel{border-color:#e1ded5;background:#fbfaf6;transition:background-color .35s ease,border-color .35s ease,box-shadow .35s ease}
+.current-price-value{color:#20221e;transition:color .35s ease,text-shadow .35s ease}
+.price-tier-50{border-color:#c88b76;background:#f8ece6}
+.price-tier-50 .current-price-value{color:#87301b}
+.price-tier-100{border-color:#b85a3b;background:#f4e0d6;box-shadow:inset 3px 0 #b85a3b}
+.price-tier-100 .current-price-value{color:#812b17}
+.price-tier-150{border-color:#9d321c;background:#efd2c5;box-shadow:inset 4px 0 #9d321c,0 2px 8px #9d321c12}
+.price-tier-150 .current-price-value{color:#762511}
+.price-tier-200{border-color:#762511;background:#e8c2b1;box-shadow:inset 5px 0 #762511,0 3px 12px #7625111c}
+.price-tier-200 .current-price-value{color:#681d0d;text-shadow:0 0 .01px currentColor}
+@media(prefers-reduced-motion:reduce){.current-price-panel,.current-price-value{transition:none!important}}
