@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { LoaderCircle, Gavel, Users, Trophy, X, ShieldCheck, Download } from "lucide-react";
-import { callRoomRpc, ensureAnonymousSession, selectRoomRows } from "@/lib/supabase-rest";
+import { callRoomRpc, restoreAnonymousSession, selectRoomRows } from "@/lib/supabase-rest";
 
 type SavedSession = { roomId: string; membershipId: string; role: "host" | "member"; displayName: string; inviteToken?: string };
 type Room = { id: string; name: string; status: string; manager_count: number; purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number; next_lot_at: string | null; pause_requested?: boolean };
@@ -69,7 +69,7 @@ export default function AuctionFloorPage() {
 
   const refresh = useCallback(async () => {
     if (!saved) return;
-    await ensureAnonymousSession(saved.displayName || "Manager");
+    await restoreAnonymousSession();
     const rooms = await selectRoomRows<Room>("auction_rooms", { id: `eq.${saved.roomId}`, select: "id,name,status,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions,next_lot_at,pause_requested" }, saved.displayName);
     if (!rooms[0]) throw new Error("This room is unavailable to your session.");
     const [members, lotRows] = await Promise.all([
