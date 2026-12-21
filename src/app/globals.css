@@ -105,3 +105,11 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .auction-team-card-leading:hover{transform:perspective(900px) translateY(-2px);box-shadow:inset 0 0 0 1px #b44b2b,0 5px 0 #9d321c12,0 12px 24px #9d321c20}
 @media(hover:none){.auction-team-card:hover{transform:none;box-shadow:0 2px 0 #20221e08,0 5px 12px #20221e08}.auction-team-card-leading:hover{transform:perspective(900px) translateY(-1px)}}
 @media(prefers-reduced-motion:reduce){.auction-team-card,.auction-team-card::after{transition:none!important}.auction-team-card,.auction-team-card:hover,.auction-team-card-leading,.auction-team-card-leading:hover{transform:none!important}}
+
+
+/* Subtle nationality flag watermark on the active player profile. */
+.player-profile-panel{position:relative;isolation:isolate;overflow:hidden}
+.player-flag-watermark{position:absolute;z-index:-1;right:-.08em;top:-.28em;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:clamp(100px,15vw,190px);line-height:1;opacity:.12;filter:saturate(.78);pointer-events:none;user-select:none;transform:rotate(-8deg);transform-origin:center}
+.player-profile-panel>*:not(.player-flag-watermark){position:relative}
+@media(max-width:560px){.player-flag-watermark{right:-.12em;top:-.1em;font-size:112px;opacity:.1}}
+@media(prefers-reduced-motion:reduce){.player-flag-watermark{transform:none}}
