@@ -74,7 +74,9 @@ export default function AuctionRoom(){
  function joinTeam(i:number){if(i===0||joinedTeams.includes(i)||joinedTeams.length>=config.managerCount||running)return;setJoinedTeams(prev=>[...prev,i]);log(`${teams[i].name} joined the room`);setToast(`${teams[i].name} joined the room.`)}
  function createAuction(){
   if(!Number.isFinite(config.purse)||config.purse<=0||!Number.isInteger(config.squadSize)||config.squadSize<2||config.squadSize>40||!Number.isInteger(config.duration)||![15,20,30,45,60].includes(config.duration)||!Number.isInteger(config.managerCount)||config.managerCount<2||config.managerCount>8||![.25,.5,1].includes(config.increment)){setToast("Check the auction settings before continuing.");return}
-  const params=new URLSearchParams({managerCount:String(config.managerCount),purse:String(config.purse),squadSize:String(config.squadSize),timer:String(config.duration),increment:String(config.increment)});
+  if(!hostName.trim()||!hostTeam.trim()||!roomName.trim()){setToast("Add your name, team name and room name before continuing.");return}
+  const params=new URLSearchParams({managerCount:String(config.managerCount),purse:String(config.purse),squadSize:String(config.squadSize),timer:String(config.duration),increment:String(config.increment),setup:"host"});
+  window.sessionStorage.setItem("draftledger.room.setup.v1",JSON.stringify({displayName:hostName.trim(),teamName:hostTeam.trim(),roomName:roomName.trim()}));
   window.location.assign(`/room?${params.toString()}`);
  }
  function placeBid(amount:number){
