@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Check, Copy, LoaderCircle, Play, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { callRoomRpc, ensureAnonymousSession, randomInviteToken, selectRoomRows, sha256Hex } from "@/lib/supabase-rest";
+import { callRoomRpc, ensureAnonymousSession, randomInviteToken, restoreAnonymousSession, selectRoomRows, sha256Hex } from "@/lib/supabase-rest";
 
 type Room = {
   id: string; host_user_id: string; name: string; status: string; countdown_ends_at: string | null; manager_count: number;
@@ -77,6 +77,7 @@ export default function SharedRoomPage() {
 
   const refreshRoom = useCallback(async () => {
     if (!roomId) return;
+    await restoreAnonymousSession();
     const roomRows = await selectRoomRows<Room>("auction_rooms", {
       id: `eq.${roomId}`,
       select: "id,host_user_id,name,status,countdown_ends_at,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions",
