@@ -262,7 +262,7 @@ export default function SharedRoomPage() {
   }
 
   async function startAuction() {
-    if (!roomId || myRole !== "host" || !room || room.status !== "countdown" || remainingSeconds > 0) return;
+    if (!roomId || myRole !== "host" || !room || !["lobby", "countdown"].includes(room.status) || memberships.length < 2 || (room.status === "countdown" && remainingSeconds > 0)) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await callRoomRpc("start_auction_room", { p_room_id: roomId }, displayName || "Host");
@@ -382,13 +382,13 @@ export default function SharedRoomPage() {
               <div><p className="mb-2 font-mono text-[10px] tracking-widest text-[#77766e]">SHARED ROOM / {room.id.slice(0,8).toUpperCase()}</p><h1 className="font-serif text-3xl">{room.name}</h1><p className="mt-2 text-sm text-[#77766e]">{memberships.length} / {room.manager_count} managers joined</p></div>
               <div className="flex flex-wrap gap-2">
                 {myRole === "host" && <button onClick={copyInvite} className="flex items-center gap-2 rounded border border-[#9d321c] px-4 py-3 text-xs font-semibold text-[#9d321c]">{copied?<Check size={15}/>:<Copy size={15}/>} {copied?"COPIED":"COPY INVITE LINK"}</button>}
-                {myRole === "host" && room.status === "countdown" && <button disabled={busy || remainingSeconds > 0 || memberships.length !== room.manager_count} onClick={startAuction} className="flex items-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"><Play size={15}/>{busy?"STARTING…":remainingSeconds > 0 ? `STARTS IN ${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2,"0")}`:"START AUCTION"}</button>}
+                {myRole === "host" && ["lobby","countdown"].includes(room.status) && <button disabled={busy || memberships.length < 2 || (room.status === "countdown" && remainingSeconds > 0)} onClick={startAuction} className="flex items-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"><Play size={15}/>{busy?"STARTING…":room.status === "countdown" && remainingSeconds > 0 ? `AUTO-START IN ${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2,"0")}`:room.status === "lobby" && memberships.length < room.manager_count ? "START WITH CURRENT MANAGERS":"START AUCTION"}</button>}
               </div>
             </div>
             {inviteUrl && myRole === "host" && <label className="mb-6 grid gap-2 text-xs text-[#77766e]">Invitation link<input readOnly value={inviteUrl} onFocus={e=>e.currentTarget.select()} className="w-full rounded border border-[#d8d5ca] bg-white px-3 py-3 font-mono text-xs text-[#20221e]"/></label>}
             <div role="status" className={`mb-5 rounded border px-4 py-3 text-sm ${room.status === "live" ? "border-green-300 bg-green-50 text-green-900" : "border-[#d8d5ca] bg-[#f2f0e9] text-[#77766e]"}`}>
               <strong>{room.status === "live" ? "AUCTION LIVE" : room.status === "countdown" ? "AUCTION COUNTDOWN" : room.status === "completed" ? "AUCTION COMPLETED" : room.status === "cancelled" ? "AUCTION CANCELLED" : room.status === "paused" ? "AUCTION PAUSED" : "LOBBY OPEN"}</strong>
-              <p className="mt-1">{room.status === "live" ? "The shared auction floor is active. Bids, lot deadlines and settlement are stored in Supabase." : room.status === "countdown" ? `All managers have joined. The auction begins after the shared two-minute countdown${remainingSeconds > 0 ? ` (${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2,"0")} remaining)` : " (ready to start)"}.` : myRole === "host" ? `${memberships.length} of ${room.manager_count} managers joined. The two-minute countdown starts when all slots are filled.` : "Waiting for all managers to join."}</p>
+              <p className="mt-1">{room.status === "live" ? "The shared auction floor is active. Bids, lot deadlines and settlement are stored in Supabase." : room.status === "countdown" ? `All managers have joined. The auction begins after the shared one-minute countdown${remainingSeconds > 0 ? ` (${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2,"0")} remaining)` : " (ready to start)"}.` : myRole === "host" ? `${memberships.length} of ${room.manager_count} managers joined. A one-minute countdown starts when all slots are filled. You can start early once at least two managers are present.` : "Waiting for all managers to join, or for the host to start with the managers currently present."}</p>
             </div>
             <div className="mb-6 grid gap-3 sm:grid-cols-3">
               <div className="rounded bg-[#f2f0e9] p-4"><p className="text-[10px] text-[#77766e]">TEAM PURSE</p><strong className="mt-1 block text-xl">{money(Number(room.purse_millions))}</strong></div>
