@@ -94,10 +94,17 @@ export default function AuctionFloorPage() {
     await restoreAnonymousSession();
     const rooms = await selectRoomRows<Room>("auction_rooms", { id: `eq.${saved.roomId}`, select: "id,name,status,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions,next_lot_at,pause_requested" }, saved.displayName);
     if (!rooms[0]) throw new Error("This room is unavailable to your session.");
-    const [members, lotRows] = await Promise.all([
+    const [members, participantRows, lotRows] = await Promise.all([
       selectRoomRows<Membership>("memberships", { room_id: `eq.${saved.roomId}`, select: "id,room_id,participant_id,team_name,slot_number,remaining_purse_millions,squad_count", order: "slot_number.asc" }, saved.displayName),
+      selectRoomRows<Participant>("participants", { room_id: `eq.${saved.roomId}`, select: "id,room_id,user_id,removed_at" }, saved.displayName),
       selectRoomRows<Lot>("auction_lots", { room_id: `eq.${saved.roomId}`, select: "id,room_id,player_id,lot_number,status,starting_price_millions,current_bid_millions,current_bidder_membership_id,ends_at,closed_at", order: "lot_number.asc", limit: "2000" }, saved.displayName),
     ]);
+    const activeMembers = members.filter(m => participantRows.some(p => p.id === m.participant_id && !p.removed_at));
+    const ownMembership = members.find(m => m.id === saved.membershipId);
+    if (ownMembership && participantRows.some(p => p.id === ownMembership.participant_id && p.removed_at)) {
+      setRemovedFromRoom(true);
+      return;
+    }
     const active = lotRows.find(lot => lot.status === "active") ?? null;
     const nextQueued = lotRows.find(lot => lot.status === "queued") ?? null;
     const [players, bidRows, saleRows, latestSale, nextPlayers] = await Promise.all([
