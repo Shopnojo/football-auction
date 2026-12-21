@@ -1,5 +1,7 @@
+import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals.js";
 import nextTs from "eslint-config-next/typescript.js";
+import { fixupConfigRules } from "@eslint/compat";
 
 const normalizeConfigs = (value) => {
   const resolved = value?.default ?? value;
@@ -7,17 +9,7 @@ const normalizeConfigs = (value) => {
     .flatMap((entry) => (Array.isArray(entry) ? entry : [entry]));
 };
 
-const nextConfig = [
-  ...normalizeConfigs(nextVitals),
-  ...normalizeConfigs(nextTs),
-];
-
-// These preset modules are flat-config-compatible in eslint-config-next 15.
-// Do not wrap them in defineConfig: its extends normalizer rejects the Next
-// preset's internal legacy compatibility entries in this dependency version.
-export default [
-  ...nextConfig,
-  {
-    ignores: [".next/**", "out/**", "build/**", "next-env.d.ts"],
-  },
-];
+export default defineConfig([
+  ...fixupConfigRules([...normalizeConfigs(nextVitals), ...normalizeConfigs(nextTs)]),
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+]);
