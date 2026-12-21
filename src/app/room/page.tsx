@@ -50,6 +50,7 @@ export default function SharedRoomPage() {
   const [bidBusy, setBidBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const autoStartRequested = useRef(false);
+  const startRequestInFlight = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [copied, setCopied] = useState(false);
@@ -289,8 +290,7 @@ export default function SharedRoomPage() {
   }
 
   async function startAuction() {
-    if (autoStartRequested.current && room?.status === "countdown") return;
-    if (!roomId || myRole !== "host" || !room || !["lobby", "countdown"].includes(room.status)) return;
+    if (startRequestInFlight.current || !roomId || myRole !== "host" || !room || !["lobby", "countdown"].includes(room.status)) return;
     const activeManagerCount = memberships.filter((membership) => {
       const participant = participants.find((item) => item.id === membership.participant_id);
       return !participant?.removed_at;
@@ -300,6 +300,7 @@ export default function SharedRoomPage() {
       return;
     }
     if (room.status === "countdown" && remainingSeconds > 0) return;
+    startRequestInFlight.current = true;
     setBusy(true); setError(""); setNotice("");
     try {
       await callRoomRpc("start_auction_room", { p_room_id: roomId }, displayName || "Host");
@@ -309,6 +310,7 @@ export default function SharedRoomPage() {
       setError(cause instanceof Error ? cause.message : "Could not start the auction.");
       autoStartRequested.current = false;
     } finally {
+      startRequestInFlight.current = false;
       setBusy(false);
     }
   }
