@@ -113,7 +113,12 @@ export default function AuctionFloorPage() {
       if (lastSaleId.current && lastSaleId.current !== latestSale.id) {
         setSaleMessage(latestSale.player_name + " is sold to " + latestSale.team_name + " for " + money(Number(latestSale.sale_price_millions)) + ".");
         setSaleCelebration(latestSale);
-        if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.([70, 35, 140]);
+        // Vibration is best-effort: unsupported browsers or denied device APIs must not interrupt sale feedback.
+        try {
+          if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+            navigator.vibrate([70, 35, 140]);
+          }
+        } catch { /* Haptics are optional; the visual announcement remains available. */ }
         if (saleTimer.current) window.clearTimeout(saleTimer.current);
         if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current);
         saleTimer.current = window.setTimeout(() => setSaleMessage(""), 10000);
@@ -325,7 +330,12 @@ export default function AuctionFloorPage() {
       {toast && <div role="status" aria-live="polite" className="fixed right-4 top-4 z-40 rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] px-5 py-3 text-sm font-semibold shadow-lg">{toast}</div>}
       {saleMessage && <div role="status" aria-live="polite" className="fixed inset-x-3 top-16 z-50 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-[#719b37] bg-[#f2f8e9] px-5 py-4 text-sm font-semibold text-[#314d19] shadow-xl sm:inset-x-auto"><Trophy size={20} className="shrink-0"/><span>{saleMessage}</span><button aria-label="Dismiss sale notification" onClick={() => setSaleMessage("")} className="ml-auto"><X size={16}/></button></div>}
       {saleCelebration && <div className="sale-celebration" role="status" aria-live="assertive" aria-label={`${saleCelebration.player_name} sold to ${saleCelebration.team_name} for ${money(Number(saleCelebration.sale_price_millions))}`}>
-        <div className="sale-confetti" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <i key={i} style={{ "--confetti-index": i, "--confetti-angle": `${(i * 137.5) % 360}deg`, "--confetti-delay": `${(i % 9) * 45}ms` } as React.CSSProperties} />)}</div>
+        <div className="sale-confetti" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => {
+          const angle = (i * 137.5) % 360;
+          const radians = angle * Math.PI / 180;
+          const distance = 100 + (i % 7) * 18;
+          return <i key={i} style={{ "--confetti-x": `${Math.cos(radians) * distance}px`, "--confetti-y": `${Math.sin(radians) * distance + 90}px`, "--confetti-angle": `${angle}deg`, "--confetti-delay": `${(i % 9) * 45}ms` } as React.CSSProperties} />;
+        })}</div>
         <div className="sale-celebration-card"><span className="sale-celebration-kicker"><Trophy size={15}/> AUCTION MOMENT</span><div className="sale-celebration-icon"><Trophy size={34}/></div><p className="sale-celebration-label">PLAYER SOLD</p><h2>{saleCelebration.player_name}</h2><p className="sale-celebration-team">Signed by <strong>{saleCelebration.team_name}</strong></p><strong className="sale-celebration-price">{money(Number(saleCelebration.sale_price_millions))}</strong><span className="sale-celebration-footer">DRAFTLEDGER · DEAL CONFIRMED</span></div>
       </div>}
       {error && <div role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
