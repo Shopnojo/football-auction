@@ -289,7 +289,17 @@ export default function SharedRoomPage() {
   }
 
   async function startAuction() {
-    if (!roomId || myRole !== "host" || !room || !["lobby", "countdown"].includes(room.status) || memberships.length < 2 || (room.status === "countdown" && remainingSeconds > 0)) return;
+    if (autoStartRequested.current && room?.status === "countdown") return;
+    if (!roomId || myRole !== "host" || !room || !["lobby", "countdown"].includes(room.status)) return;
+    const activeManagerCount = memberships.filter((membership) => {
+      const participant = participants.find((item) => item.id === membership.participant_id);
+      return !participant?.removed_at;
+    }).length;
+    if (activeManagerCount < 2) {
+      setError("At least two active managers must be in the room before the auction can start.");
+      return;
+    }
+    if (room.status === "countdown" && remainingSeconds > 0) return;
     setBusy(true); setError(""); setNotice("");
     try {
       await callRoomRpc("start_auction_room", { p_room_id: roomId }, displayName || "Host");
@@ -297,6 +307,7 @@ export default function SharedRoomPage() {
       setNotice("Auction started. All managers in this room can see the live room status.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not start the auction.");
+      autoStartRequested.current = false;
     } finally {
       setBusy(false);
     }
@@ -409,7 +420,7 @@ export default function SharedRoomPage() {
               <div><p className="mb-2 font-mono text-[10px] tracking-widest text-[#77766e]">SHARED ROOM / {room.id.slice(0,8).toUpperCase()}</p><h1 className="font-serif text-3xl">{room.name}</h1><p className="mt-2 text-sm text-[#77766e]">{memberships.length} / {room.manager_count} managers joined</p></div>
               <div className="flex flex-wrap gap-2">
                 {myRole === "host" && <button onClick={copyInvite} className="flex items-center gap-2 rounded border border-[#9d321c] px-4 py-3 text-xs font-semibold text-[#9d321c]">{copied?<Check size={15}/>:<Copy size={15}/>} {copied?"COPIED":"COPY INVITE LINK"}</button>}
-                {myRole === "host" && ["lobby","countdown"].includes(room.status) && <button disabled={busy || memberships.length < 2 || (room.status === "countdown" && remainingSeconds > 0)} onClick={startAuction} className="flex items-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"><Play size={15}/>{busy?"STARTING…":room.status === "countdown" && remainingSeconds > 0 ? `AUTO-START IN ${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2,"0")}`:room.status === "lobby" && memberships.length < room.manager_count ? "START WITH CURRENT MANAGERS":"START AUCTION"}</button>}
+                {myRole === "host" && ["lobby","countdown"].includes(room.status) && <button disabled={busy || memberships.filter((membership) => !participants.find((person) => person.id === membership.participant_id)?.removed_at).length < 2 || (room.status === "countdown" && remainingSeconds > 0)} onClick={startAuction} className="flex items-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"><Play size={15}/>{busy?"STARTING…":room.status === "countdown" && remainingSeconds > 0 ? `AUTO-START IN ${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2,"0")}`:room.status === "lobby" && memberships.filter((membership) => !participants.find((person) => person.id === membership.participant_id)?.removed_at).length < room.manager_count ? "START WITH CURRENT MANAGERS":"START AUCTION"}</button>}
               </div>
             </div>
             {inviteUrl && myRole === "host" && <label className="mb-6 grid gap-2 text-xs text-[#77766e]">Invitation link<input readOnly value={inviteUrl} onFocus={e=>e.currentTarget.select()} className="w-full rounded border border-[#d8d5ca] bg-white px-3 py-3 font-mono text-xs text-[#20221e]"/></label>}
