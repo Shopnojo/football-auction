@@ -1,18 +1,14 @@
-import { globalIgnores } from "eslint/config";
-import { createRequire } from "node:module";
-import { FlatCompat } from "@eslint/eslintrc";
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals.js";
+import nextTs from "eslint-config-next/typescript.js";
 
-const require = createRequire(import.meta.url);
-const compat = new FlatCompat({
-  baseDirectory: process.cwd(),
-  resolvePluginsRelativeTo: process.cwd(),
-  recommendedConfig: require("eslint/conf/eslint-recommended"),
-  allConfig: require("eslint/conf/eslint-all"),
-});
+const normalizeConfig = (value) => {
+  const config = value?.default ?? value;
+  return Array.isArray(config) ? config : config ? [config] : [];
+};
 
-// eslint-config-next 15 exports legacy shareable names; FlatCompat converts
-// those configurations for the ESLint 9 CLI without muting actual lint errors.
-export default [
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+export default defineConfig([
+  ...normalizeConfig(nextVitals),
+  ...normalizeConfig(nextTs),
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
-];
+]);
