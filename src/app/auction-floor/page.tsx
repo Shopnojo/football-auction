@@ -144,6 +144,8 @@ export default function AuctionFloorPage() {
   const leadingTeam = memberships.find(m => m.id === activeLot?.current_bidder_membership_id);
   const queuedCount = lots.filter(l => l.status === "queued").length;
   const expectedBid = activeLot ? Number((activeLot.current_bid_millions == null ? activeLot.starting_price_millions : Number(activeLot.current_bid_millions) + Number(room?.bid_increment_millions ?? 0)).toFixed(2)) : 0;
+  const displayedPrice = activeLot ? Number(activeLot.current_bid_millions ?? activeLot.starting_price_millions) : 0;
+  const priceTier = displayedPrice >= 200 ? "200" : displayedPrice >= 150 ? "150" : displayedPrice >= 100 ? "100" : displayedPrice >= 50 ? "50" : "base";
   const isMyLead = !!activeLot && activeLot.current_bidder_membership_id === saved?.membershipId;
 
   useEffect(() => {
@@ -339,7 +341,7 @@ export default function AuctionFloorPage() {
                   <div className="col-span-2 rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">League</span><strong>{player?.current_league_name ?? "—"}</strong></div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <div className="rounded-xl border border-[#e1ded5] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Current bid</span><strong className="mt-1 block text-xl">{activeLot.current_bid_millions == null ? "No bids" : money(Number(activeLot.current_bid_millions))}</strong></div>
+                  <div className={`current-price-panel price-tier-${priceTier} rounded-xl border p-3`}><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Current bid</span><strong className="current-price-value mt-1 block text-xl">{activeLot.current_bid_millions == null ? "No bids" : money(Number(activeLot.current_bid_millions))}</strong></div>
                   <div className="rounded-xl border border-[#e1ded5] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Leading team</span><strong className="mt-1 block truncate text-sm">{leadingTeam?.team_name ?? "No bids yet"}</strong></div>
                 </div>
                 {pendingCount > 0 && <p className="mt-3 flex items-center gap-2 text-xs text-[#77766e]"><LoaderCircle size={14} className="animate-spin"/>{pendingCount} bid request(s) pending</p>}
