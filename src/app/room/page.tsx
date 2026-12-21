@@ -151,28 +151,58 @@ export default function SharedRoomPage() {
   useEffect(() => {
     if (!roomId) return;
     let active = true;
-    const load = async () => {
-      try {
-        if (!active) return;
-        await refreshRoom();
-      } catch (cause) {
-        if (active) setError(cause instanceof Error ? cause.message : "Could not refresh the room.");
-      }
-    };
-    void load();
     let inFlight = false;
+    let retryTimer: number | null = null;
+    let retryDelay = 1500;
     const refreshIfVisible = async () => {
       if (!active || inFlight || document.visibilityState !== "visible") return;
       inFlight = true;
-      try { await refreshRoom(); }
-      catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "Could not refresh the room."); }
-      finally { inFlight = false; }
+      try {
+        await refreshRoom();
+        if (!active) return;
+        setError("");
+        retryDelay = 1500;
+        if (retryTimer !== null) {
+          window.clearTimeout(retryTimer);
+          retryTimer = null;
+        }
+      } catch (cause) {
+        if (!active) return;
+        setError(cause instanceof Error ? cause.message : "Could not refresh the room.");
+        if (retryTimer === null) {
+          retryTimer = window.setTimeout(() => {
+            retryTimer = null;
+            retryDelay = Math.min(retryDelay * 2, 15000);
+            void refreshIfVisible();
+          }, retryDelay);
+        }
+      } finally {
+        inFlight = false;
+      }
     };
+    const onOnline = () => {
+      retryDelay = 1000;
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      retryTimer = null;
+      void refreshIfVisible();
+    };
+    const onOffline = () => { if (active) setError("You're offline. DraftLedger will retry when the connection returns."); };
+    void refreshIfVisible();
     const interval = window.setInterval(() => void refreshIfVisible(), 2500);
     const onVisibility = () => { if (document.visibilityState === "visible") void refreshIfVisible(); };
     window.addEventListener("focus", onVisibility);
     document.addEventListener("visibilitychange", onVisibility);
-    return () => { active = false; window.clearInterval(interval); window.removeEventListener("focus", onVisibility); document.removeEventListener("visibilitychange", onVisibility); };
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+      if (retryTimer !== null) window.clearTimeout(retryTimer);
+      window.removeEventListener("focus", onVisibility);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
   }, [roomId, refreshRoom]);
 
   async function createRoom(event: React.FormEvent<HTMLFormElement>) {
