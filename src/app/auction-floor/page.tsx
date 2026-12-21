@@ -283,7 +283,7 @@ export default function AuctionFloorPage() {
     const mine = membership.id === saved?.membershipId;
     const leading = membership.id === activeLot?.current_bidder_membership_id;
     const disabled = !mine || !activeLot || isMyLead || remaining <= 0 || Number(membership.remaining_purse_millions) < expectedBid || membership.squad_count >= (room?.squad_size ?? 0);
-    return <aside className={`flex min-w-0 flex-col rounded-2xl border p-4 shadow-sm ${leading ? "border-[#b44b2b] bg-[#fff0e9]" : "border-[#dedbd2] bg-[#fbfaf6]"}`}>
+    return <aside className={`auction-team-card flex min-w-0 flex-col rounded-2xl border p-4 shadow-sm ${mine ? "auction-team-card-mine" : ""} ${leading ? "auction-team-card-leading border-[#b44b2b] bg-[#fff0e9]" : "border-[#dedbd2] bg-[#fbfaf6]"}`}>
       <div className="flex items-center gap-3">
         <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-full font-semibold ${mine ? "bg-[#9d321c] text-white" : "bg-[#e8e5dc] text-[#5e5c54]"}`}>{initials(membership.team_name)}</div>
         <div className="min-w-0"><p className="text-[10px] uppercase tracking-[.18em] text-[#89867c]">Team {index + 1}{mine ? " · You" : ""}</p><h2 className="truncate font-serif text-lg">{membership.team_name}</h2></div>
