@@ -6,7 +6,7 @@ import { LoaderCircle, Gavel, Users, Trophy, X, ShieldCheck, Download } from "lu
 import { callRoomRpc, ensureAnonymousSession, selectRoomRows } from "@/lib/supabase-rest";
 
 type SavedSession = { roomId: string; membershipId: string; role: "host" | "member"; displayName: string; inviteToken?: string };
-type Room = { id: string; name: string; status: string; manager_count: number; purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number; next_lot_at: string | null };
+type Room = { id: string; name: string; status: string; manager_count: number; purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number; next_lot_at: string | null; pause_requested?: boolean };
 type Membership = { id: string; room_id: string; participant_id: string; team_name: string; slot_number: number; remaining_purse_millions: number; squad_count: number };
 type Lot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; ends_at: string | null; closed_at: string | null };
 type Player = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null };
@@ -70,7 +70,7 @@ export default function AuctionFloorPage() {
   const refresh = useCallback(async () => {
     if (!saved) return;
     await ensureAnonymousSession(saved.displayName || "Manager");
-    const rooms = await selectRoomRows<Room>("auction_rooms", { id: `eq.${saved.roomId}`, select: "id,name,status,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions,next_lot_at" }, saved.displayName);
+    const rooms = await selectRoomRows<Room>("auction_rooms", { id: `eq.${saved.roomId}`, select: "id,name,status,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions,next_lot_at,pause_requested" }, saved.displayName);
     if (!rooms[0]) throw new Error("This room is unavailable to your session.");
     const [members, lotRows] = await Promise.all([
       selectRoomRows<Membership>("memberships", { room_id: `eq.${saved.roomId}`, select: "id,room_id,participant_id,team_name,slot_number,remaining_purse_millions,squad_count", order: "slot_number.asc" }, saved.displayName),
@@ -221,6 +221,28 @@ export default function AuctionFloorPage() {
     link.href = canvas.toDataURL("image/png");
     link.click();
   }
+  async function pauseAuction() {
+    if (!saved || saved.role !== "host" || !room) return;
+    setError("");
+    try {
+      await callRoomRpc("request_auction_pause", { p_room_id: saved.roomId }, saved.displayName);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not pause the auction.");
+    }
+  }
+
+  async function resumeAuction() {
+    if (!saved || saved.role !== "host" || !room) return;
+    setError("");
+    try {
+      await callRoomRpc("resume_auction_room", { p_room_id: saved.roomId }, saved.displayName);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not resume the auction.");
+    }
+  }
+
   async function endAuction() {
     if (!saved || saved.role !== "host" || endingAuction) return;
     if (!window.confirm("End the auction for everyone now? Unsold and queued players will not be auctioned.")) return;
@@ -295,8 +317,8 @@ export default function AuctionFloorPage() {
         <div className="sale-celebration-card"><span className="sale-celebration-kicker"><Trophy size={15}/> AUCTION MOMENT</span><div className="sale-celebration-icon"><Trophy size={34}/></div><p className="sale-celebration-label">PLAYER SOLD</p><h2>{saleCelebration.player_name}</h2><p className="sale-celebration-team">Signed by <strong>{saleCelebration.team_name}</strong></p><strong className="sale-celebration-price">{money(Number(saleCelebration.sale_price_millions))}</strong><span className="sale-celebration-footer">DRAFTLEDGER · DEAL CONFIRMED</span></div>
       </div>}
       {error && <div role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
-      {loading ? <div className="flex items-center gap-2 py-12 text-sm"><LoaderCircle className="animate-spin" size={16}/>Restoring your auction session…</div> : !saved ? <div className="rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] p-6">Your session could not be restored. <Link className="underline" href="/room">Return to the room</Link>.</div> : !room ? <div className="py-10 text-sm text-[#77766e]">Loading shared auction state…</div> : room.status === "completed" ? <section className="rounded-2xl border border-green-300 bg-green-50 p-8 text-green-900"><h1 className="font-serif text-3xl">Auction complete</h1><p className="mt-2">This auction has ended. Review your squad and final purchases.</p><button onClick={() => setShowSquad(true)} className="mt-5 rounded-lg bg-green-800 px-4 py-3 text-sm font-semibold text-white">Review my squad ({squad.length})</button></section> : room.status !== "live" ? <section className="rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] p-8"><h1 className="font-serif text-2xl">Waiting for the auction</h1><p className="mt-2 text-sm text-[#77766e]">The room is currently {room.status}. The floor will update automatically.</p><Link href="/room" className="mt-4 inline-block underline">Back to lobby</Link></section> : <section>
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#77766e]">ROOM / {room.name.toUpperCase()}</p><h1 className="mt-1 font-serif text-3xl sm:text-4xl">Auction Floor</h1></div><div className="flex flex-wrap items-center gap-2">{saved.role === "host" && <button onClick={() => void endAuction()} disabled={endingAuction} className="rounded-full border border-[#9d321c] bg-[#9d321c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{endingAuction ? "Ending auction…" : "End auction"}</button>}<div className="rounded-full border border-[#d8d5ca] bg-[#fbfaf6] px-4 py-2 text-xs text-[#77766e]"><ShieldCheck size={14} className="mr-2 inline text-[#719b37]"/>Private squad access</div></div></div>
+      {loading ? <div className="flex items-center gap-2 py-12 text-sm"><LoaderCircle className="animate-spin" size={16}/>Restoring your auction session…</div> : !saved ? <div className="rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] p-6">Your session could not be restored. <Link className="underline" href="/room">Return to the room</Link>.</div> : !room ? <div className="py-10 text-sm text-[#77766e]">Loading shared auction state…</div> : room.status === "completed" ? <section className="rounded-2xl border border-green-300 bg-green-50 p-8 text-green-900"><h1 className="font-serif text-3xl">Auction complete</h1><p className="mt-2">This auction has ended. Review your squad and final purchases.</p><button onClick={() => setShowSquad(true)} className="mt-5 rounded-lg bg-green-800 px-4 py-3 text-sm font-semibold text-white">Review my squad ({squad.length})</button></section> : room.status !== "live" ? <section className="rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] p-8"><h1 className="font-serif text-2xl">Waiting for the auction</h1><p className="mt-2 text-sm text-[#77766e]">{room.status === "paused" ? "The host has paused this auction. All squads, purses and auction history are preserved." : room.pause_requested ? "The host has requested a pause. The current player round will finish before the auction pauses." : "The room is currently " + room.status + ". The floor will update automatically."}</p>{room.status === "paused" && saved.role === "host" && <button onClick={() => void resumeAuction()} className="mt-4 rounded-lg bg-[#719b37] px-4 py-3 text-sm font-semibold text-white">Resume auction</button>}<Link href="/room" className="mt-4 ml-4 inline-block underline">Back to lobby</Link></section> : <section>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#77766e]">ROOM / {room.name.toUpperCase()}</p><h1 className="mt-1 font-serif text-3xl sm:text-4xl">Auction Floor</h1></div><div className="flex flex-wrap items-center gap-2">{saved.role === "host" && room.status === "live" && <button onClick={() => void pauseAuction()} className="rounded-full border border-[#77766e] px-4 py-2 text-xs font-semibold text-[#5e5c54]">{room.pause_requested ? "Pause pending…" : "Pause auction"}</button>}{saved.role === "host" && room.status === "paused" && <button onClick={() => void resumeAuction()} className="rounded-full bg-[#719b37] px-4 py-2 text-xs font-semibold text-white">Resume auction</button>}{saved.role === "host" && <button onClick={() => void endAuction()} disabled={endingAuction} className="rounded-full border border-[#9d321c] bg-[#9d321c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{endingAuction ? "Ending auction…" : "End auction"}</button>}<div className="rounded-full border border-[#d8d5ca] bg-[#fbfaf6] px-4 py-2 text-xs text-[#77766e]"><ShieldCheck size={14} className="mr-2 inline text-[#719b37]"/>Private squad access</div></div></div>
         {activeLot ? <div className="grid min-w-0 gap-4">
           <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(280px,.78fr)_minmax(0,2fr)]">
             <aside className="min-w-0">{(() => { const own = memberships.find(m => m.id === saved.membershipId); return own ? renderTeamCard(own, Math.max(0, memberships.findIndex(m => m.id === own.id))) : <div className="rounded-2xl border border-dashed border-[#d8d5ca] p-4 text-sm text-[#89867c]">Loading your team card…</div>; })()}</aside>
