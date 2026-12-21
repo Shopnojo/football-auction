@@ -2,19 +2,10 @@
 alter table public.auction_rooms
   add column if not exists pause_requested boolean not null default false;
 
-do $$
-declare c record;
-begin
-  for c in
-    select conname
-    from pg_constraint
-    where conrelid = 'public.auction_rooms'::regclass
-      and contype = 'c'
-      and pg_get_constraintdef(oid) ilike '%status%'
-  loop
-    execute format('alter table public.auction_rooms drop constraint %I', c.conname);
-  end loop;
-end $$;
+-- Replace only the room-status constraint. Do not drop unrelated check
+-- constraints that may also mention status as part of a wider invariant.
+alter table public.auction_rooms
+  drop constraint if exists auction_rooms_status_check;
 
 alter table public.auction_rooms
   add constraint auction_rooms_status_check
