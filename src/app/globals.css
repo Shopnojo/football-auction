@@ -124,3 +124,14 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .player-rating-scale{font-size:10px;font-weight:600;color:#79402e}
 .player-rating-seasons{font-size:9px;line-height:1.35;color:#805f51}
 @media(prefers-reduced-motion:reduce){.player-rating-card::after{transition:none}}
+
+
+/* Live auction countdown heartbeat: visual feedback intensifies in the final seconds. */
+.auction-countdown{transform-origin:center;will-change:transform,box-shadow}
+.auction-countdown.is-urgent{animation:auction-heartbeat 1.15s ease-in-out infinite}
+.auction-countdown.is-critical{animation-duration:.7s}
+.auction-countdown.is-final{animation-duration:.42s}
+@keyframes auction-heartbeat{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(157,50,28,0)}38%{transform:scale(1.035);box-shadow:0 0 0 5px rgba(157,50,28,.12)}55%{transform:scale(1)} }
+.current-price-panel{animation:auction-bid-impact .34s cubic-bezier(.2,.75,.25,1)}
+@keyframes auction-bid-impact{0%{transform:scale(.975);box-shadow:0 0 0 0 rgba(157,50,28,.22)}55%{transform:scale(1.025);box-shadow:0 0 0 5px rgba(157,50,28,.1)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(157,50,28,0)}}
+@media(prefers-reduced-motion:reduce){.auction-countdown,.current-price-panel{animation:none!important}}
