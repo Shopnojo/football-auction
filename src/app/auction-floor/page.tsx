@@ -41,6 +41,7 @@ export default function AuctionFloorPage() {
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
   const [saleMessage, setSaleMessage] = useState("");
+  const [saleCelebration, setSaleCelebration] = useState<Sale | null>(null);
   const [showSquad, setShowSquad] = useState(false);
   const [loading, setLoading] = useState(true);
   const [endingAuction, setEndingAuction] = useState(false);
@@ -51,6 +52,7 @@ export default function AuctionFloorPage() {
   const advanceInFlight = useRef(false);
   const toastTimer = useRef<number | null>(null);
   const saleTimer = useRef<number | null>(null);
+  const celebrationTimer = useRef<number | null>(null);
   const roomId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("roomId") ?? "" : "";
 
   useEffect(() => {
@@ -100,8 +102,12 @@ export default function AuctionFloorPage() {
     if (latestSale?.id) {
       if (lastSaleId.current && lastSaleId.current !== latestSale.id) {
         setSaleMessage(latestSale.player_name + " is sold to " + latestSale.team_name + " for " + money(Number(latestSale.sale_price_millions)) + ".");
+        setSaleCelebration(latestSale);
+        if (typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.([70, 35, 140]);
         if (saleTimer.current) window.clearTimeout(saleTimer.current);
+        if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current);
         saleTimer.current = window.setTimeout(() => setSaleMessage(""), 10000);
+        celebrationTimer.current = window.setTimeout(() => setSaleCelebration(null), 4600);
       }
       lastSaleId.current = latestSale.id;
     }
@@ -130,7 +136,7 @@ export default function AuctionFloorPage() {
     const visible = () => { if (document.visibilityState === "visible") void run(); };
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("focus", visible);
-    return () => { active = false; window.clearInterval(id); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", visible); if (toastTimer.current) window.clearTimeout(toastTimer.current); if (saleTimer.current) window.clearTimeout(saleTimer.current); };
+    return () => { active = false; window.clearInterval(id); document.removeEventListener("visibilitychange", visible); window.removeEventListener("focus", visible); if (toastTimer.current) window.clearTimeout(toastTimer.current); if (saleTimer.current) window.clearTimeout(saleTimer.current); if (celebrationTimer.current) window.clearTimeout(celebrationTimer.current); };
   }, [saved, refresh]);
 
   const activeLot = useMemo(() => lots.find(lot => lot.status === "active") ?? null, [lots]);
@@ -284,6 +290,10 @@ export default function AuctionFloorPage() {
       </header>
       {toast && <div role="status" aria-live="polite" className="fixed right-4 top-4 z-40 rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] px-5 py-3 text-sm font-semibold shadow-lg">{toast}</div>}
       {saleMessage && <div role="status" aria-live="polite" className="fixed inset-x-3 top-16 z-50 mx-auto flex max-w-xl items-center gap-3 rounded-2xl border border-[#719b37] bg-[#f2f8e9] px-5 py-4 text-sm font-semibold text-[#314d19] shadow-xl sm:inset-x-auto"><Trophy size={20} className="shrink-0"/><span>{saleMessage}</span><button aria-label="Dismiss sale notification" onClick={() => setSaleMessage("")} className="ml-auto"><X size={16}/></button></div>}
+      {saleCelebration && <div className="sale-celebration" role="status" aria-live="assertive" aria-label={`${saleCelebration.player_name} sold to ${saleCelebration.team_name} for ${money(Number(saleCelebration.sale_price_millions))}`}>
+        <div className="sale-confetti" aria-hidden="true">{Array.from({ length: 42 }, (_, i) => <i key={i} style={{ "--confetti-index": i, "--confetti-angle": `${(i * 137.5) % 360}deg`, "--confetti-delay": `${(i % 9) * 45}ms` } as React.CSSProperties} />)}</div>
+        <div className="sale-celebration-card"><span className="sale-celebration-kicker"><Trophy size={15}/> AUCTION MOMENT</span><div className="sale-celebration-icon"><Trophy size={34}/></div><p className="sale-celebration-label">PLAYER SOLD</p><h2>{saleCelebration.player_name}</h2><p className="sale-celebration-team">Signed by <strong>{saleCelebration.team_name}</strong></p><strong className="sale-celebration-price">{money(Number(saleCelebration.sale_price_millions))}</strong><span className="sale-celebration-footer">DRAFTLEDGER · DEAL CONFIRMED</span></div>
+      </div>}
       {error && <div role="alert" className="mb-4 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
       {loading ? <div className="flex items-center gap-2 py-12 text-sm"><LoaderCircle className="animate-spin" size={16}/>Restoring your auction session…</div> : !saved ? <div className="rounded-xl border border-[#d8d5ca] bg-[#fbfaf6] p-6">Your session could not be restored. <Link className="underline" href="/room">Return to the room</Link>.</div> : !room ? <div className="py-10 text-sm text-[#77766e]">Loading shared auction state…</div> : room.status === "completed" ? <section className="rounded-2xl border border-green-300 bg-green-50 p-8 text-green-900"><h1 className="font-serif text-3xl">Auction complete</h1><p className="mt-2">This auction has ended. Review your squad and final purchases.</p><button onClick={() => setShowSquad(true)} className="mt-5 rounded-lg bg-green-800 px-4 py-3 text-sm font-semibold text-white">Review my squad ({squad.length})</button></section> : room.status !== "live" ? <section className="rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] p-8"><h1 className="font-serif text-2xl">Waiting for the auction</h1><p className="mt-2 text-sm text-[#77766e]">The room is currently {room.status}. The floor will update automatically.</p><Link href="/room" className="mt-4 inline-block underline">Back to lobby</Link></section> : <section>
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#77766e]">ROOM / {room.name.toUpperCase()}</p><h1 className="mt-1 font-serif text-3xl sm:text-4xl">Auction Floor</h1></div><div className="flex flex-wrap items-center gap-2">{saved.role === "host" && <button onClick={() => void endAuction()} disabled={endingAuction} className="rounded-full border border-[#9d321c] bg-[#9d321c] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">{endingAuction ? "Ending auction…" : "End auction"}</button>}<div className="rounded-full border border-[#d8d5ca] bg-[#fbfaf6] px-4 py-2 text-xs text-[#77766e]"><ShieldCheck size={14} className="mr-2 inline text-[#719b37]"/>Private squad access</div></div></div>
