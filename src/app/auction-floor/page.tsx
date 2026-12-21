@@ -300,7 +300,7 @@ export default function AuctionFloorPage() {
         {activeLot ? <div className="grid min-w-0 gap-4">
           <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(280px,.78fr)_minmax(0,2fr)]">
             <aside className="min-w-0">{(() => { const own = memberships.find(m => m.id === saved.membershipId); return own ? renderTeamCard(own, Math.max(0, memberships.findIndex(m => m.id === own.id))) : <div className="rounded-2xl border border-dashed border-[#d8d5ca] p-4 text-sm text-[#89867c]">Loading your team card…</div>; })()}</aside>
-          <section className="min-w-0 overflow-hidden rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] shadow-sm">
+          <section className="player-card-enter min-w-0 overflow-hidden rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] shadow-sm">
             <div className="flex items-center justify-between border-b border-[#e6e3da] px-5 py-4"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#89867c]">LOT {activeLot.lot_number} · {queuedCount} PLAYERS IN QUEUE</p><h2 className="mt-1 font-serif text-2xl sm:text-3xl">{player?.full_name ?? "Loading player…"}</h2></div><div className={`min-w-[82px] rounded-xl px-3 py-2 text-center ${remaining <= 5 ? "bg-[#9d321c] text-white" : "bg-[#f0eee7]"}`}><span className="block text-[9px] tracking-widest">TIME LEFT</span><strong className="font-mono text-2xl">{String(Math.floor(remaining / 60)).padStart(2,"0")}:{String(remaining % 60).padStart(2,"0")}</strong></div></div>
             <div className="grid gap-5 p-5 md:grid-cols-[minmax(130px,.8fr)_minmax(0,1.2fr)] md:items-center">
               <div className="mx-auto flex w-full max-w-[240px] flex-col items-center">
