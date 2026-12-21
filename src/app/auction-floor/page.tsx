@@ -7,7 +7,8 @@ import { callRoomRpc, restoreAnonymousSession, selectRoomRows } from "@/lib/supa
 
 type SavedSession = { roomId: string; membershipId: string; role: "host" | "member"; displayName: string; inviteToken?: string };
 type Room = { id: string; name: string; status: string; manager_count: number; purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number; next_lot_at: string | null; pause_requested?: boolean };
-type Membership = { id: string; room_id: string; participant_id: string; team_name: string; slot_number: number; remaining_purse_millions: number; squad_count: number };\ntype Participant = { id: string; room_id: string; user_id: string; removed_at: string | null };
+type Membership = { id: string; room_id: string; participant_id: string; team_name: string; slot_number: number; remaining_purse_millions: number; squad_count: number };
+type Participant = { id: string; room_id: string; user_id: string; removed_at: string | null };
 type Lot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; ends_at: string | null; closed_at: string | null };
 type Player = { id: string; full_name: string; age: number | null; nationality?: string | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null };
 type Bid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };
@@ -49,7 +50,8 @@ const nationalityFlag = (nationality?: string | null) => {
 export default function AuctionFloorPage() {
   const [saved, setSaved] = useState<SavedSession | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
-  const [memberships, setMemberships] = useState<Membership[]>([]);\n  const [removedFromRoom, setRemovedFromRoom] = useState(false);
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [removedFromRoom, setRemovedFromRoom] = useState(false);
   const [lots, setLots] = useState<Lot[]>([]);
   const [player, setPlayer] = useState<Player | null>(null);
   const [nextPlayer, setNextPlayer] = useState<Player | null>(null);
@@ -396,7 +398,9 @@ export default function AuctionFloorPage() {
                 <div className="relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#e8e5dc]">{player?.photo_url ? <img src={player.photo_url} alt={player.full_name} className="h-full w-full object-cover" /> : <div className="grid h-24 w-24 place-items-center rounded-full bg-[#d8d5ca] text-4xl text-[#77766e]"><Gavel size={42}/></div>}</div>
                 <p className="mt-2 text-[10px] uppercase tracking-[.2em] text-[#89867c]">Player on the block</p>
               </div>
-              <div className="player-profile-panel min-w-0">\n                {nationalityFlag(player?.nationality) && <span className="player-flag-watermark" aria-hidden="true">{nationalityFlag(player?.nationality)}</span>}\n                <p className="mb-3 font-mono text-[10px] tracking-[.18em] text-[#89867c]">PLAYER PROFILE</p>
+              <div className="player-profile-panel min-w-0">
+                {nationalityFlag(player?.nationality) && <span className="player-flag-watermark" aria-hidden="true">{nationalityFlag(player?.nationality)}</span>}
+                <p className="mb-3 font-mono text-[10px] tracking-[.18em] text-[#89867c]">PLAYER PROFILE</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Age</span><strong>{player?.age ?? "—"}</strong></div>
                   <div className="rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Position</span><strong>{player?.position ?? "—"}</strong></div>
