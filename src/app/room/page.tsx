@@ -79,6 +79,21 @@ export default function SharedRoomPage() {
     if (Number.isInteger(size) && size >= 2 && size <= 40) setSquadSize(size);
     if ([15, 20, 30, 45, 60].includes(bidTimer)) setTimer(bidTimer);
     if ([0.25, 0.5, 1].includes(bidIncrement)) setIncrement(bidIncrement);
+    const savedRoomId = params.get("roomId");
+    if (savedRoomId) {
+      try {
+        const saved = JSON.parse(window.localStorage.getItem("draftledger.room.session.v1") ?? "null") as { roomId?: string; membershipId?: string; role?: "host" | "member"; displayName?: string; inviteToken?: string } | null;
+        if (saved?.roomId === savedRoomId && saved.membershipId) {
+          setRoomId(savedRoomId);
+          setMyMembershipId(saved.membershipId);
+          setMyRole(saved.role === "host" ? "host" : "member");
+          if (saved.displayName) setDisplayName(saved.displayName);
+          if (saved.inviteToken) setInviteToken(saved.inviteToken);
+        }
+      } catch {
+        window.localStorage.removeItem("draftledger.room.session.v1");
+      }
+    }
     const token = params.get("invite") ?? "";
     if (token) {
       router.replace(`/join?invite=${encodeURIComponent(token)}`);
@@ -181,7 +196,8 @@ export default function SharedRoomPage() {
         p_team_name: teamName.trim(),
         p_invite_token_hash: tokenHash,
       }, displayName);
-      window.localStorage.setItem("draftledger.room.session.v1", JSON.stringify({ roomId: result.room_id, membershipId: result.membership_id, role: "host", displayName: displayName.trim(), inviteToken: token }));\n      window.sessionStorage.removeItem("draftledger.room.setup.v1");
+      window.localStorage.setItem("draftledger.room.session.v1", JSON.stringify({ roomId: result.room_id, membershipId: result.membership_id, role: "host", displayName: displayName.trim(), inviteToken: token }));
+      window.sessionStorage.removeItem("draftledger.room.setup.v1");
       setInviteToken(token);
       setMyMembershipId(result.membership_id);
       setMyRole("host");
