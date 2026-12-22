@@ -207,8 +207,6 @@ export default function SharedRoomPage() {
       }
       if (!displayName.trim() || !teamName.trim() || !roomName.trim()) throw new Error("Enter your name, team name and room name.");
       const auth = getStoredAuthSession();
-      if (!auth?.user?.id || auth.user.is_anonymous !== false) throw new Error("Sign in with Google before joining this auction.");
-      const auth = getStoredAuthSession();
       if (!auth?.user?.id || auth.user.is_anonymous !== false) throw new Error("Sign in with Google before creating an auction.");
       const token = randomInviteToken();
       const tokenHash = await sha256Hex(token);
@@ -254,7 +252,8 @@ export default function SharedRoomPage() {
       if (!displayName.trim() || !teamName.trim()) throw new Error("Enter your display name and team name.");
       const token = tokenFromInput(inviteInput || inviteToken);
       if (!/^(?:[0-9a-f]{32}|[0-9a-f]{64})$/i.test(token)) throw new Error("Paste a valid DraftLedger invitation link or invitation token.");
-      await ensureAnonymousSession(displayName);
+      const auth = getStoredAuthSession();
+      if (!auth?.user?.id || auth.user.is_anonymous !== false) throw new Error("Sign in with Google before joining this auction.");
       const tokenHash = await sha256Hex(token.toLowerCase());
       const result = await callRoomRpc<RoomActionResult>("join_auction_room", {
         p_invite_token_hash: tokenHash,
@@ -266,7 +265,7 @@ export default function SharedRoomPage() {
       setMyMembershipId(result.membership_id);
       setMyRole(result.role);
       setRoomId(result.room_id);
-      setNotice("You joined the room. Your guest session is saved in this browser.");
+      setNotice("You joined the room. Your Google identity is linked to this membership.");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not join the room.");
     } finally {
