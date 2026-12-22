@@ -13,7 +13,8 @@ type Lot = { id: string; room_id: string; player_id: string; lot_number: number;
 type Player = { id: string; full_name: string; age: number | null; nationality?: string | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null };
 type Bid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };
 type Sale = { id: string; player_id: string; player_name: string; team_name: string; sale_price_millions: number; sold_at: string };
-type SquadPlayer = { id: string; full_name: string; age: number | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null; sale_price_millions: number };\ntype ResumePresence = { expected: number; present: number; all_present: boolean; freshness_seconds: number; participants: { participant_id: string; display_name: string; role: string; present: boolean; last_seen_at?: string | null }[] };
+type SquadPlayer = { id: string; full_name: string; age: number | null; position: string | null; photo_url: string | null; five_season_average_rating?: number | null; rating_seasons_available?: number | null; sale_price_millions: number };
+type ResumePresence = { expected: number; present: number; all_present: boolean; freshness_seconds: number; participants: { participant_id: string; display_name: string; role: string; present: boolean; last_seen_at?: string | null }[] };
 
 const positionGroup = (position: string | null) => {
   const p = (position ?? "").toUpperCase();
@@ -102,7 +103,10 @@ export default function AuctionFloorPage() {
   const [loading, setLoading] = useState(true);
   const [endingAuction, setEndingAuction] = useState(false);
   const [transitionRemaining, setTransitionRemaining] = useState(0);
-  const [openingRemaining, setOpeningRemaining] = useState(0);\n  const [resumePresence, setResumePresence] = useState<ResumePresence | null>(null);\n  const [presenceNow, setPresenceNow] = useState(Date.now());\n  const lastPresenceHeartbeat = useRef(0);
+  const [openingRemaining, setOpeningRemaining] = useState(0);
+  const [resumePresence, setResumePresence] = useState<ResumePresence | null>(null);
+  const [presenceNow, setPresenceNow] = useState(Date.now());
+  const lastPresenceHeartbeat = useRef(0);
   const seenBidIds = useRef<Set<string> | null>(null);
   const lastSaleId = useRef<string | null>(null);
   const settlementInFlight = useRef(false);
