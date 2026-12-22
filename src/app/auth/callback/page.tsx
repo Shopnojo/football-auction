@@ -28,14 +28,14 @@ export default function AuthCallbackPage() {
 
   const failed = !message.includes("Verifying") && !message.includes("Signing");
   return (
-    <main className="min-h-screen bg-[#e9e8e2] px-5 py-16 text-[#20221e]">
-      <section className="mx-auto mt-16 max-w-lg border border-[#d8d5ca] bg-[#fbfaf6] p-8 text-center shadow-[0_14px_45px_#00000008]">
-        <div className="mx-auto mb-5 grid h-12 w-12 place-items-center border border-[#d8d5ca] text-[#9d321c]">
+    <main className="app-shell theme-dark min-h-screen px-5 py-16">
+      <section className="mx-auto mt-16 max-w-lg border border-[var(--line)] bg-[var(--surface)] p-8 text-center shadow-[0_14px_45px_#00000008]">
+        <div className="mx-auto mb-5 grid h-12 w-12 place-items-center border border-[#d8d5ca] text-[var(--accent)]">
           {failed ? <ShieldCheck size={22} /> : <LoaderCircle size={22} className="animate-spin" />}
         </div>
         <p className="font-mono text-[10px] tracking-[.18em] text-[#9d321c]">DRAFTLEDGER / GOOGLE SIGN-IN</p>
         <h1 className="mt-3 font-serif text-3xl">{failed ? "Sign-in needs attention." : "Securing your account."}</h1>
-        <p role="status" className="mt-4 break-words text-sm leading-6 text-[#77766e]">{message}</p>
+        <p role="status" className="mt-4 break-words text-sm leading-6 text-[var(--muted)]">{message}</p>
         {failed && <Link href="/" className="mt-6 inline-flex min-h-11 items-center bg-[#9d321c] px-5 text-xs font-semibold tracking-widest text-white">BACK TO DRAFTLEDGER ↗</Link>}
       </section>
     </main>
