@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { callRoomRpc, ensureAnonymousSession, randomInviteToken, restoreAnonymousSession, selectRoomRows, sha256Hex } from "@/lib/supabase-rest";
 
 type Room = {
-  id: string; host_user_id: string; name: string; status: string; countdown_ends_at: string | null; manager_count: number;
+  id: string; host_user_id: string; name: string; status: string; countdown_ends_at: string | null; starts_at: string | null; manager_count: number;
   purse_millions: number; squad_size: number; bid_timer_seconds: number; bid_increment_millions: number;
 };
 type Membership = {
@@ -100,7 +100,7 @@ export default function SharedRoomPage() {
     await restoreAnonymousSession();
     const roomRows = await selectRoomRows<Room>("auction_rooms", {
       id: `eq.${roomId}`,
-      select: "id,host_user_id,name,status,countdown_ends_at,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions",
+      select: "id,host_user_id,name,status,countdown_ends_at,starts_at,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions",
     }, displayName || "Manager");
     if (!roomRows[0]) throw new Error("This room is no longer available to your session.");
     const [memberRows, participantRows, lotRows] = await Promise.all([
@@ -422,6 +422,8 @@ export default function SharedRoomPage() {
               <div className="mt-6 flex items-start gap-2 border-t border-[#d8d5ca] pt-4 text-xs text-[#77766e]"><ShieldCheck size={16} className="shrink-0 text-[#719b37]"/><p>The invite token is stored as a SHA-256 hash in the database. Room membership is created by a validated database function, not by direct client writes.</p></div>
             </section>
           </div>
+        ) : room.status === "live" ? (
+          <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-10 text-center"><LoaderCircle size={24} className="mx-auto animate-spin text-[#9d321c]"/><h1 className="mt-4 font-serif text-3xl">Opening the auction floor…</h1><p className="mt-2 text-sm text-[#77766e]">All managers are joining the same live auction. The first player will appear when this shared buffer ends.</p></section>
         ) : (
           <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6 sm:p-8">
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
