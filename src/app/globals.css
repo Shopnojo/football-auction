@@ -65,13 +65,13 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .sale-celebration-price{margin:19px 0 20px;color:#9d321c;font:600 clamp(35px,7vw,52px)/1 var(--display);letter-spacing:-.04em;animation:sale-price-in .4s .28s ease-out both}
 .sale-celebration-footer{padding-top:15px;border-top:1px solid #e4e1d8;width:100%;color:#89867c;font:9px var(--mono);letter-spacing:.13em}
 .sale-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.sale-confetti i{position:absolute;left:50%;top:48%;width:8px;height:13px;border-radius:1px;background:var(--confetti-color,#9d321c);opacity:0;animation:sale-confetti-burst 1.55s cubic-bezier(.12,.72,.25,1) var(--confetti-delay,0ms) both;transform:rotate(var(--confetti-angle,0deg))}
+.sale-confetti i{position:absolute;left:50%;top:100%;width:8px;height:13px;border-radius:1px;background:var(--confetti-color,#9d321c);opacity:0;animation:sale-confetti-burst 1.75s cubic-bezier(.12,.72,.25,1) var(--confetti-delay,0ms) both;transform:rotate(var(--confetti-angle,0deg))}
 .sale-confetti i:nth-child(4n){--confetti-color:#719b37;width:6px;height:9px}.sale-confetti i:nth-child(4n + 1){--confetti-color:#d6ad58}.sale-confetti i:nth-child(4n + 2){--confetti-color:#d9b9a7;width:10px;height:7px}.sale-confetti i:nth-child(4n + 3){--confetti-color:#e8e5dc}
 @keyframes sale-overlay-in{from{opacity:0}to{opacity:1}}
 @keyframes sale-card-pop{0%{opacity:0;transform:translateY(24px) scale(.82)}72%{opacity:1;transform:translateY(-4px) scale(1.025)}100%{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes sale-trophy-pop{0%{transform:scale(.35) rotate(-18deg)}75%{transform:scale(1.12) rotate(5deg)}100%{transform:scale(1) rotate(0)}}
 @keyframes sale-price-in{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
-@keyframes sale-confetti-burst{0%{opacity:0;translate:0 0;scale:.4}12%{opacity:1}100%{opacity:0;translate:var(--confetti-x,0px) var(--confetti-y,90px);scale:1;rotate:480deg}}
+@keyframes sale-confetti-burst{0%{opacity:0;translate:0 0;scale:.4}12%{opacity:1}55%{opacity:1}100%{opacity:0;translate:var(--confetti-x,0px) calc(-1 * var(--confetti-y,180px));scale:1;rotate:480deg}}
 @media(prefers-reduced-motion:reduce){.sale-celebration,.sale-celebration-card,.sale-celebration-icon,.sale-celebration-price,.sale-confetti i{animation:none!important}.sale-confetti{display:none}}
 
 
@@ -135,3 +135,15 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .current-price-panel{animation:auction-bid-impact .34s cubic-bezier(.2,.75,.25,1)}
 @keyframes auction-bid-impact{0%{transform:scale(.975);box-shadow:0 0 0 0 rgba(157,50,28,.22)}55%{transform:scale(1.025);box-shadow:0 0 0 5px rgba(157,50,28,.1)}100%{transform:scale(1);box-shadow:0 0 0 0 rgba(157,50,28,0)}}
 @media(prefers-reduced-motion:reduce){.auction-countdown,.current-price-panel{animation:none!important}}
+
+
+/* DraftLedger lot transitions: understated unsold treatment and nationality backdrop. */
+.player-portrait{isolation:isolate}
+.player-portrait-flag{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(100px,20vw,210px);line-height:1;opacity:.38;filter:saturate(.78);transform:scale(1.14)}
+.player-portrait::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(251,250,246,.08),rgba(30,29,27,.12));pointer-events:none}
+.unsold-celebration{position:fixed;z-index:80;left:50%;top:50%;width:min(88vw,360px);transform:translate(-50%,-50%);padding:26px 28px;text-align:center;border:1px solid #d8d5ca;border-radius:18px;background:#fbfaf6;box-shadow:0 24px 80px rgba(32,29,24,.18);animation:unsold-stamp-in .52s cubic-bezier(.2,.8,.2,1) both}
+.unsold-celebration span{display:block;font:10px ui-monospace,monospace;letter-spacing:.22em;color:#89867c}
+.unsold-celebration strong{display:block;margin-top:8px;font:800 clamp(36px,8vw,52px)/1 ui-monospace,monospace;letter-spacing:-.06em;color:#77766e}
+.unsold-celebration p{margin-top:10px;font:18px Georgia,serif;color:#393631}
+@keyframes unsold-stamp-in{0%{opacity:0;transform:translate(-50%,-42%) scale(.94)}55%{opacity:1;transform:translate(-50%,-52%) scale(1.02)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@media(prefers-reduced-motion:reduce){.unsold-celebration{animation:none}}

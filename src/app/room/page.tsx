@@ -420,7 +420,7 @@ export default function SharedRoomPage() {
                   <label className="grid gap-1 text-xs">Managers<select className="rounded border border-[#d8d5ca] bg-white px-3 py-2" value={managerCount} onChange={e=>setManagerCount(Number(e.target.value))}>{[2,3,4,5,6,7,8].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
                   <label className="grid gap-1 text-xs">Purse (£M)<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" type="number" min={1} max={10000} required value={purse} onChange={e=>setPurse(Number(e.target.value))}/></label>
                   <label className="grid gap-1 text-xs">Squad size<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" type="number" min={2} max={40} required value={squadSize} onChange={e=>setSquadSize(Number(e.target.value))}/></label>
-                  <div className="col-span-2 rounded bg-[#f2f0e9] px-3 py-3 text-xs text-[#77766e]"><strong className="block text-[#20221e]">Fixed auction rules</strong><span>Rolling 15-second bid timer · £0.5M minimum increment · 15-second transition between players.</span></div>
+                  <div className="col-span-2 rounded bg-[#f2f0e9] px-3 py-3 text-xs text-[#77766e]"><strong className="block text-[#20221e]">Fixed auction rules</strong><span>Rolling 15-second bid timer · £0.5M minimum bid step · 10-second transition between players.</span></div>
                 </div>
                 <button disabled={busy} className="flex items-center justify-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold tracking-wider text-white disabled:opacity-50">{busy?<LoaderCircle size={15} className="animate-spin"/>:"CREATE ROOM & INVITE"}</button>
               </form>
