@@ -18,7 +18,7 @@ type Participant = { id: string; room_id: string; user_id: string; display_name:
 type RoomActionResult = { room_id: string; participant_id: string; membership_id: string; slot_number: number; role: "host" | "member" };
 type AuctionLot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; opened_at: string | null; ends_at: string | null };
 type AuctionPlayer = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null };
-type AuctionBid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };
+type AuctionBid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };\ntype ResumePresence = { expected: number; present: number; all_present: boolean; participants: { participant_id: string; display_name: string; role: string; present: boolean }[] };
 
 const money = (n: number) => "£" + Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + "M";
 
@@ -50,7 +50,7 @@ export default function SharedRoomPage() {
   const startRequestInFlight = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(false);\n  const [resumePresence, setResumePresence] = useState<ResumePresence | null>(null);\n  const lastPresenceHeartbeat = useRef(0);
   const inviteUrl = useMemo(() => inviteToken && typeof window !== "undefined" ? `${window.location.origin}/join?invite=${inviteToken}` : "", [inviteToken, roomId]);
 
   useEffect(() => {
@@ -316,7 +316,7 @@ export default function SharedRoomPage() {
     }
   }
 
-  async function startAuction() {
+  async function resumeAuction() {\n    if (!roomId || myRole !== "host" || room?.status !== "paused" || !resumePresence?.all_present) return;\n    setBusy(true); setError(""); setNotice("");\n    try { await callRoomRpc("resume_auction_room", { p_room_id: roomId }, displayName || "Host"); await refreshRoom(); setNotice("All managers are present. Auction resumed."); }\n    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not resume auction."); }\n    finally { setBusy(false); }\n  }\n\n  async function startAuction() {
     if (startRequestInFlight.current || !roomId || myRole !== "host" || !room || !["lobby", "countdown"].includes(room.status)) return;
     const activeManagerCount = memberships.filter((membership) => {
       const participant = participants.find((item) => item.id === membership.participant_id);
@@ -442,7 +442,7 @@ export default function SharedRoomPage() {
               <strong>{room.status === "live" ? "AUCTION LIVE" : room.status === "countdown" ? "AUCTION COUNTDOWN" : room.status === "completed" ? "AUCTION COMPLETED" : room.status === "cancelled" ? "AUCTION CANCELLED" : room.status === "paused" ? "AUCTION PAUSED" : "LOBBY OPEN"}</strong>
               <p className="mt-1">{room.status === "live" ? "The shared auction floor is active. Bids, lot deadlines and settlement are stored in Supabase." : room.status === "countdown" ? `All managers have joined. The auction begins after the shared one-minute countdown${remainingSeconds > 0 ? ` (${Math.floor(remainingSeconds / 60)}:${String(remainingSeconds % 60).padStart(2,"0")} remaining)` : " (ready to start)"}.` : myRole === "host" ? `${memberships.length} of ${room.manager_count} managers joined. A one-minute countdown starts when all slots are filled. You can start early once at least two managers are present.` : "Waiting for all managers to join, or for the host to start with the managers currently present."}</p>
             </div>
-            <div className="mb-6 grid gap-3 sm:grid-cols-3">
+            {room.status === "paused" && <section className="mb-6 rounded border border-[var(--line)] bg-[var(--surface-alt)] p-5"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-mono text-[10px] tracking-widest text-[var(--muted)]">RESUME READINESS</p><h2 className="mt-1 text-xl font-semibold">{resumePresence?.present ?? 0} / {resumePresence?.expected ?? room.manager_count} managers present</h2><p className="mt-1 text-sm text-[var(--muted)]">Everyone must open this room. Presence refreshes automatically and expires after 30 seconds offline.</p></div><button disabled={busy || myRole !== "host" || !resumePresence?.all_present} onClick={() => void resumeAuction()} className="rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40">{busy ? "CHECKING…" : resumePresence?.all_present ? "RESUME AUCTION" : "WAITING FOR MANAGERS"}</button></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-[var(--line)]"><div className="h-full rounded-full bg-[var(--accent)] transition-all" style={{width:`${Math.min(100,((resumePresence?.present ?? 0)/Math.max(1,resumePresence?.expected ?? room.manager_count))*100)}%`}}/></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{(resumePresence?.participants ?? []).map(person => <div key={person.participant_id} className="flex items-center justify-between rounded border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-sm"><span>{person.display_name}{person.role === "host" ? " · Host" : ""}</span><strong className={person.present ? "text-emerald-400" : "text-amber-300"}>{person.present ? "PRESENT" : "WAITING"}</strong></div>)}</div></section>}<div className="mb-6 grid gap-3 sm:grid-cols-3">
               <div className="rounded bg-[var(--surface-alt)] p-4"><p className="text-[10px] text-[var(--muted)]">TEAM PURSE</p><strong className="mt-1 block text-xl">{money(Number(room.purse_millions))}</strong></div>
               <div className="rounded bg-[var(--surface-alt)] p-4"><p className="text-[10px] text-[var(--muted)]">SQUAD SIZE</p><strong className="mt-1 block text-xl">{room.squad_size}</strong></div>
               <div className="rounded bg-[var(--surface-alt)] p-4"><p className="text-[10px] text-[var(--muted)]">BID RULES</p><strong className="mt-1 block text-xl">{room.bid_timer_seconds}s / £{room.bid_increment_millions}M</strong></div>
