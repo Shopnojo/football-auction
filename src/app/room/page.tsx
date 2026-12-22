@@ -18,7 +18,8 @@ type Participant = { id: string; room_id: string; user_id: string; display_name:
 type RoomActionResult = { room_id: string; participant_id: string; membership_id: string; slot_number: number; role: "host" | "member" };
 type AuctionLot = { id: string; room_id: string; player_id: string; lot_number: number; status: string; starting_price_millions: number; current_bid_millions: number | null; current_bidder_membership_id: string | null; opened_at: string | null; ends_at: string | null };
 type AuctionPlayer = { id: string; full_name: string; age: number | null; current_team_name: string | null; current_league_name: string | null; position: string | null; photo_url: string | null };
-type AuctionBid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };\ntype ResumePresence = { expected: number; present: number; all_present: boolean; participants: { participant_id: string; display_name: string; role: string; present: boolean }[] };
+type AuctionBid = { id: string; membership_id: string; amount_millions: number; placed_at: string; accepted: boolean };
+type ResumePresence = { expected: number; present: number; all_present: boolean; participants: { participant_id: string; display_name: string; role: string; present: boolean }[] };
 
 const money = (n: number) => "£" + Number(n).toLocaleString("en-GB", { maximumFractionDigits: 2 }) + "M";
 
@@ -50,7 +51,9 @@ export default function SharedRoomPage() {
   const startRequestInFlight = useRef(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [copied, setCopied] = useState(false);\n  const [resumePresence, setResumePresence] = useState<ResumePresence | null>(null);\n  const lastPresenceHeartbeat = useRef(0);
+  const [copied, setCopied] = useState(false);
+  const [resumePresence, setResumePresence] = useState<ResumePresence | null>(null);
+  const lastPresenceHeartbeat = useRef(0);
   const inviteUrl = useMemo(() => inviteToken && typeof window !== "undefined" ? `${window.location.origin}/join?invite=${inviteToken}` : "", [inviteToken, roomId]);
 
   useEffect(() => {
@@ -316,7 +319,15 @@ export default function SharedRoomPage() {
     }
   }
 
-  async function resumeAuction() {\n    if (!roomId || myRole !== "host" || room?.status !== "paused" || !resumePresence?.all_present) return;\n    setBusy(true); setError(""); setNotice("");\n    try { await callRoomRpc("resume_auction_room", { p_room_id: roomId }, displayName || "Host"); await refreshRoom(); setNotice("All managers are present. Auction resumed."); }\n    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not resume auction."); }\n    finally { setBusy(false); }\n  }\n\n  async function startAuction() {
+  async function resumeAuction() {
+    if (!roomId || myRole !== "host" || room?.status !== "paused" || !resumePresence?.all_present) return;
+    setBusy(true); setError(""); setNotice("");
+    try { await callRoomRpc("resume_auction_room", { p_room_id: roomId }, displayName || "Host"); await refreshRoom(); setNotice("All managers are present. Auction resumed."); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not resume auction."); }
+    finally { setBusy(false); }
+  }
+
+  async function startAuction() {
     if (startRequestInFlight.current || !roomId || myRole !== "host" || !room || !["lobby", "countdown"].includes(room.status)) return;
     const activeManagerCount = memberships.filter((membership) => {
       const participant = participants.find((item) => item.id === membership.participant_id);
