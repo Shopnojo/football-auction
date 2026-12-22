@@ -413,7 +413,7 @@ export default function AuctionFloorPage() {
           const angle = (i * 137.5) % 360;
           const radians = angle * Math.PI / 180;
           const distance = 100 + (i % 7) * 18;
-          return <i key={i} style={{ "--confetti-x": `${Math.cos(radians) * distance}px`, "--confetti-y": `${Math.sin(radians) * distance + 90}px`, "--confetti-angle": `${angle}deg`, "--confetti-delay": `${(i % 9) * 45}ms` } as React.CSSProperties} />;
+          return <i key={i} style={{ left: `${(i * 37) % 100}%`, "--confetti-x": `${Math.cos(radians) * distance}px`, "--confetti-y": `${Math.max(100, distance * 1.8)}px`, "--confetti-angle": `${angle}deg`, "--confetti-delay": `${(i % 9) * 45}ms` } as React.CSSProperties} />
         })}</div>
         <div className="sale-celebration-card"><span className="sale-celebration-kicker"><Trophy size={15}/> AUCTION MOMENT</span><div className="sale-celebration-icon"><Trophy size={34}/></div><p className="sale-celebration-label">PLAYER SOLD</p><h2>{saleCelebration.player_name}</h2><p className="sale-celebration-team">Signed by <strong>{saleCelebration.team_name}</strong></p><strong className="sale-celebration-price">{money(Number(saleCelebration.sale_price_millions))}</strong><span className="sale-celebration-footer">DRAFTLEDGER · DEAL CONFIRMED</span></div>
       </div>}
