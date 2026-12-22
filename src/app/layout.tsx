@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import DraftLedgerSplash from "@/components/draftledger-splash";
 
 export const metadata: Metadata = {
   title: "DraftLedger — Football Auction",
@@ -9,7 +10,10 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <DraftLedgerSplash />
+      </body>
     </html>
   );
 }
