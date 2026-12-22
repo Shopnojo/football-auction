@@ -43,7 +43,6 @@ export default function SharedRoomPage() {
   const [activePlayer, setActivePlayer] = useState<AuctionPlayer | null>(null);
   const [recentBids, setRecentBids] = useState<AuctionBid[]>([]);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
-  const [settlementRetry, setSettlementRetry] = useState(0);
   const [bidAmount, setBidAmount] = useState("");
   const [bidBusy, setBidBusy] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -380,23 +379,7 @@ export default function SharedRoomPage() {
     void startAuction();
   }, [room?.status, myRole, remainingSeconds, busy, roomId]);
 
-  useEffect(() => {
-    if (room?.status !== "live" || !activeLot || remainingSeconds > 0) return;
-    let cancelled = false;
-    const settle = async () => {
-      try {
-        await callRoomRpc("settle_auction_lot", { p_lot_id: activeLot.id }, displayName || "Manager");
-        if (!cancelled) await refreshRoom();
-      } catch (cause) {
-        if (!cancelled) {
-          setError(cause instanceof Error ? cause.message : "Could not settle the expired lot.");
-          window.setTimeout(() => { if (!cancelled) setSettlementRetry((attempt) => attempt + 1); }, 1500);
-        }
-      }
-    };
-    void settle();
-    return () => { cancelled = true; };
-  }, [room?.status, activeLot?.id, remainingSeconds, displayName, refreshRoom, settlementRetry]);
+
 
   return (
     <main className="min-h-screen bg-[#e9e8e2] px-4 py-8 text-[#20221e] sm:px-8">
@@ -439,6 +422,12 @@ export default function SharedRoomPage() {
               <div className="mt-6 flex items-start gap-2 border-t border-[#d8d5ca] pt-4 text-xs text-[#77766e]"><ShieldCheck size={16} className="shrink-0 text-[#719b37]"/><p>The invite token is stored as a SHA-256 hash in the database. Room membership is created by a validated database function, not by direct client writes.</p></div>
             </section>
           </div>
+        ) : room.status === "live" ? (
+          <section role="status" aria-live="polite" className="mx-auto max-w-xl rounded border border-[#d8d5ca] bg-[#fbfaf6] p-8 text-center">
+            <LoaderCircle size={22} className="mx-auto animate-spin text-[#9d321c]" />
+            <h1 className="mt-4 font-serif text-2xl">Opening the auction floor…</h1>
+            <p className="mt-2 text-sm text-[#77766e]">The shared room is live. Taking you to the dedicated auction page.</p>
+          </section>
         ) : (
           <section className="rounded border border-[#d8d5ca] bg-[#fbfaf6] p-6 sm:p-8">
             <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
