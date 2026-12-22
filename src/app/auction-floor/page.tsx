@@ -52,6 +52,34 @@ const nationalityFlagUrl = (nationality?: string | null) => {
   return code && code !== "XK" ? `https://flagcdn.com/w320/${code.toLowerCase()}.png` : null;
 };
 
+
+const TEAM_LOGO_IDS: Record<string, number> = {
+  "arsenal":42,"aston villa":66,"bournemouth":35,"brentford":55,"brighton":51,"chelsea":49,
+  "crystal palace":52,"everton":45,"fulham":36,"ipswich town":57,"leicester city":46,
+  "liverpool":40,"manchester city":50,"manchester united":33,"newcastle united":34,
+  "nottingham forest":65,"southampton":41,"tottenham hotspur":47,"west ham united":48,"wolverhampton wanderers":39,
+  "real madrid":541,"barcelona":529,"atletico madrid":530,"atlético madrid":530,"sevilla":536,
+  "bayern munich":157,"borussia dortmund":165,"bayer leverkusen":168,"rb leipzig":173,
+  "juventus":496,"inter":505,"inter milan":505,"ac milan":489,"napoli":492,"roma":497,
+  "paris saint germain":85,"paris saint-germain":85,"psg":85,"marseille":81,"ajax":194,
+  "benfica":211,"porto":212,"sporting cp":228,"celtic":247,"rangers":257
+};
+const LEAGUE_LOGO_IDS: Record<string, number> = {
+  "premier league":39,"la liga":140,"laliga":140,"bundesliga":78,"serie a":135,"ligue 1":61,
+  "uefa champions league":2,"champions league":2,"uefa europa league":3,"europa league":3,
+  "eredivisie":88,"primeira liga":94,"portuguese league":94,"saudi pro league":307,
+  "mls":253,"major league soccer":253,"indian super league":323
+};
+const logoKey = (value?: string | null) => (value ?? "").trim().toLocaleLowerCase().replace(/\\s+/g, " ");
+const teamLogoUrl = (team?: string | null) => {
+  const id = TEAM_LOGO_IDS[logoKey(team)];
+  return id ? `https://media.api-sports.io/football/teams/${id}.png` : null;
+};
+const leagueLogoUrl = (league?: string | null) => {
+  const id = LEAGUE_LOGO_IDS[logoKey(league)];
+  return id ? `https://media.api-sports.io/football/leagues/${id}.png` : null;
+};
+
 export default function AuctionFloorPage() {
   const [saved, setSaved] = useState<SavedSession | null>(null);
   const [room, setRoom] = useState<Room | null>(null);
@@ -461,8 +489,8 @@ export default function AuctionFloorPage() {
                   <div className="rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Age</span><strong>{player?.age ?? "—"}</strong></div>
                   <div className="rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Position</span><strong>{player?.position ?? "—"}</strong></div>
                   <div className="player-rating-card"><span className="player-rating-label">Average rating</span><strong className="player-rating-value">{player?.five_season_average_rating != null ? Number(player.five_season_average_rating).toFixed(2) : "N/A"}</strong><span className="player-rating-scale">OUT OF 10</span><span className="player-rating-seasons">{player?.rating_seasons_available ? "Based on " + player.rating_seasons_available + " season(s)" : "No rating data"}</span></div>
-                  <div className="col-span-2 rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Current team</span><strong>{player?.current_team_name ?? "—"}</strong></div>
-                  <div className="col-span-2 rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">League</span><strong>{player?.current_league_name ?? "—"}</strong></div>
+                  <div className="col-span-2 rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Current team</span><div className="mt-2 flex min-h-9 items-center gap-3">{teamLogoUrl(player?.current_team_name) && <img src={teamLogoUrl(player?.current_team_name)!} alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" onError={event => { event.currentTarget.style.display = "none"; }} />}<strong>{player?.current_team_name ?? "—"}</strong></div></div>
+                  <div className="col-span-2 rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">League</span><div className="mt-2 flex min-h-9 items-center gap-3">{leagueLogoUrl(player?.current_league_name) && <img src={leagueLogoUrl(player?.current_league_name)!} alt="" aria-hidden="true" className="h-9 w-9 shrink-0 object-contain" onError={event => { event.currentTarget.style.display = "none"; }} />}<strong>{player?.current_league_name ?? "—"}</strong></div></div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <div key={activeLot.id + "-" + (activeLot.current_bid_millions ?? "opening")} className={`current-price-panel price-tier-${priceTier} rounded-xl border p-3`}><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Current bid</span><strong className="current-price-value mt-1 block text-xl">{activeLot.current_bid_millions == null ? "No bids" : money(Number(activeLot.current_bid_millions))}</strong></div>
