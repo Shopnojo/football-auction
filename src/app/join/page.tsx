@@ -67,7 +67,7 @@ export default function JoinRoomPage() {
         inviteToken: token.toLowerCase(),
       }));
       setNotice("Joined successfully. Opening your shared room…");
-      router.replace(`/room?roomId=${encodeURIComponent(result.room_id)}`);
+      window.location.assign(`/room?roomId=${encodeURIComponent(result.room_id)}`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not join the room.");
     } finally {
