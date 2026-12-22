@@ -29,7 +29,7 @@
 .splash-line-e { animation: splash-draw-e 5s ease-in-out both; }
 .splash-final-mark {
   opacity: 0;
-  transform-origin: center;
+  transform-origin: 120px 80px;
   transform: translateY(8px) scale(.5) rotate(-45deg);
   animation: splash-final-emblem 5s cubic-bezier(.2,.8,.2,1) both;
 }
@@ -87,9 +87,9 @@
 }
 @keyframes splash-final-emblem {
   0%, 58% { opacity: 0; transform: translateY(8px) scale(.5) rotate(-45deg); }
-  68% { opacity: 1; transform: translateY(0) scale(1.08) rotate(0); }
-  75%, 88% { opacity: 1; transform: translateY(0) scale(1) rotate(0); }
-  100% { opacity: 0; transform: translateY(-3px) scale(.98); }
+  68% { opacity: 1; transform: translateY(0) scale(1.08) rotate(90deg); }
+  75%, 88% { opacity: 1; transform: translateY(0) scale(1) rotate(90deg); }
+  100% { opacity: 0; transform: translateY(-3px) scale(.98) rotate(90deg); }
 }
 @keyframes splash-wordmark-reveal {
   0%, 68% { opacity: 0; transform: translate(-50%, 8px); }
