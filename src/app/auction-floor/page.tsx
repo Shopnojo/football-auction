@@ -452,7 +452,7 @@ export default function AuctionFloorPage() {
     </aside>;
   };
 
-  return <main className="min-h-screen bg-[var(--page)] px-3 py-4 text-[var(--text)] sm:px-6 sm:py-7">
+  return <main className="app-shell theme-dark min-h-screen bg-[var(--page)] px-3 py-4 text-[var(--text)] sm:px-6 sm:py-7">
     <div className="mx-auto max-w-[1440px]">
       <header className="mb-6 flex items-center justify-between border-b border-[var(--line)] pb-4">
         <Link href="/room" className="flex items-center gap-2 font-mono text-xs font-bold tracking-widest"><span className="text-xl text-[var(--accent)]">◈</span>DRAFTLEDGER<span className="text-[var(--accent)]">.</span></Link>
