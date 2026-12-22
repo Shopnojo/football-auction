@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, LoaderCircle, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { callRoomRpc, ensureAnonymousSession, sha256Hex } from "@/lib/supabase-rest";
 
 type JoinResult = {
@@ -24,7 +23,6 @@ function tokenFromInput(value: string): string {
 }
 
 export default function JoinRoomPage() {
-  const router = useRouter();
   const [displayName, setDisplayName] = useState("");
   const [teamName, setTeamName] = useState("");
   const [inviteInput, setInviteInput] = useState("");
