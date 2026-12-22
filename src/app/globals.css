@@ -147,3 +147,15 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .unsold-celebration p{margin-top:10px;font:18px Georgia,serif;color:#393631}
 @keyframes unsold-stamp-in{0%{opacity:0;transform:translate(-50%,-42%) scale(.94)}55%{opacity:1;transform:translate(-50%,-52%) scale(1.02)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @media(prefers-reduced-motion:reduce){.unsold-celebration{animation:none}}
+
+
+/* Full nationality flag backdrop across the central player card — never a label or portrait strip. */
+.player-flag-stage{position:relative;isolation:isolate;background-color:#fbfaf6}
+.player-flag-stage::before{content:"";position:absolute;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(251,250,246,.78),rgba(251,250,246,.82)),var(--player-flag-image,none);background-position:center;background-size:cover;background-repeat:no-repeat;opacity:1}
+.player-flag-stage>*{position:relative;z-index:1}
+.player-flag-stage>div:first-child{background-color:transparent}
+.player-flag-stage .player-portrait{background-color:rgba(232,229,220,.58)}
+.player-flag-stage .player-profile-panel{background:rgba(251,250,246,.28);border-radius:14px;padding:10px}
+.player-flag-stage .player-profile-panel .rounded-xl{background-color:rgba(240,238,231,.88)}
+.player-flag-stage .player-profile-panel .player-rating-card{background:linear-gradient(145deg,rgba(255,242,233,.96),rgba(247,223,209,.94))}
+@media(max-width:560px){.player-flag-stage::before{background-position:center;background-size:cover}.player-flag-stage .player-profile-panel{padding:7px}}
