@@ -103,6 +103,9 @@ export default function SharedRoomPage() {
     const auth = getStoredAuthSession();
     if (!auth?.user?.id || auth.user.is_anonymous !== false) throw new Error("Sign in with Google to access this auction.");
     await restoreAnonymousSession();
+    if (Date.now() - lastPresenceHeartbeat.current >= 8000) { await callRoomRpc("heartbeat_auction_room_presence", { p_room_id: roomId }, displayName || "Manager"); lastPresenceHeartbeat.current = Date.now(); }
+    const readiness = await callRoomRpc<ResumePresence>("get_auction_resume_readiness", { p_room_id: roomId }, displayName || "Manager");
+    setResumePresence(readiness);
     const roomRows = await selectRoomRows<Room>("auction_rooms", {
       id: `eq.${roomId}`,
       select: "id,host_user_id,name,status,countdown_ends_at,starts_at,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions",
