@@ -143,7 +143,7 @@ export default function AuctionFloorPage() {
       bidRows.forEach(b => seenBidIds.current?.add(b.id));
     }
     if (latestSale?.id) {
-      if (lastSaleId.current && lastSaleId.current !== latestSale.id) {
+      if (lastSaleId.current !== latestSale.id) {
         setSaleMessage(latestSale.player_name + " is sold to " + latestSale.team_name + " for " + money(Number(latestSale.sale_price_millions)) + ".");
         setSaleCelebration(latestSale);
         setUnsoldCelebration(null);
