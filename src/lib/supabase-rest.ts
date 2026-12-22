@@ -37,6 +37,11 @@ export function getStoredAuthSession(): AuthSession | null {
   return readStoredSession();
 }
 
+export function signOutGoogleSession(): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(SESSION_KEY);
+}
+
 function storeSession(session: AuthResponse): AuthSession {
   if (!session.access_token || !session.refresh_token || !session.user?.id) {
     throw new Error("Supabase Auth did not return a complete session. Check the Google OAuth configuration.");
