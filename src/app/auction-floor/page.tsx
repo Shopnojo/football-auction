@@ -76,6 +76,9 @@ export default function AuctionFloorPage() {
   const toastTimer = useRef<number | null>(null);
   const saleTimer = useRef<number | null>(null);
   const celebrationTimer = useRef<number | null>(null);
+  const unsoldTimer = useRef<number | null>(null);
+  const lastUnsoldLotId = useRef<string | null>(null);
+  const bidHapticIds = useRef<Set<string>>(new Set());
   const lastHapticCountdown = useRef<{ lotId: string; second: number } | null>(null);
   const roomId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("roomId") ?? "" : "";
 
@@ -122,6 +125,10 @@ export default function AuctionFloorPage() {
       const fresh = bidRows.filter(b => !seenBidIds.current?.has(b.id)).reverse();
       for (const bid of fresh) {
         const team = activeMembers.find(m => m.id === bid.membership_id)?.team_name ?? "A team";
+        if (!bidHapticIds.current.has(bid.id)) {
+          bidHapticIds.current.add(bid.id);
+          triggerHaptic(bid.membership_id === saved.membershipId ? 35 : [18, 25, 18]);
+        }
         if (bid.membership_id !== saved.membershipId) {
           setToast(`${team} has bid`);
           if (toastTimer.current) window.clearTimeout(toastTimer.current);
@@ -246,29 +253,34 @@ export default function AuctionFloorPage() {
   }, [room?.next_lot_at]);
 
   useEffect(() => {
-    if (!saved || room?.status !== "live" || !activeLot || remaining > 0 || settlementInFlight.current) return;
+    if (!saved || room?.status !== "live" || !activeLot || remaining > 0 || saleCelebration || unsoldCelebration || settlementInFlight.current) return;
     settlementInFlight.current = true;
     void callRoomRpc("settle_auction_lot", { p_lot_id: activeLot.id }, saved.displayName)
       .then(async result => {
         const settled = result as { status?: string };
         if (settled?.status === "unsold") {
+          if (lastUnsoldLotId.current !== activeLot.id) {
+            lastUnsoldLotId.current = activeLot.id;
+            triggerHaptic([55, 35, 85]);
+          }
           setUnsoldCelebration(player?.full_name ?? "Player");
-          window.setTimeout(() => setUnsoldCelebration(null), 1800);
+          if (unsoldTimer.current) window.clearTimeout(unsoldTimer.current);
+          unsoldTimer.current = window.setTimeout(() => setUnsoldCelebration(null), 1800);
         }
         await refresh();
       })
       .catch(cause => setError(cause instanceof Error ? cause.message : "Lot settlement failed. It will retry."))
       .finally(() => { settlementInFlight.current = false; });
-  }, [saved, room?.status, activeLot?.id, remaining, refresh]);
+  }, [saved, room?.status, activeLot?.id, remaining, refresh, saleCelebration, unsoldCelebration]);
 
   useEffect(() => {
-    if (!saved || room?.status !== "live" || activeLot || transitionRemaining > 0 || !room.next_lot_at || advanceInFlight.current) return;
+    if (!saved || room?.status !== "live" || activeLot || saleCelebration || unsoldCelebration || transitionRemaining > 0 || !room.next_lot_at || advanceInFlight.current) return;
     advanceInFlight.current = true;
     void callRoomRpc("advance_auction_lot", { p_room_id: saved.roomId }, saved.displayName)
       .then(() => refresh())
       .catch(cause => setError(cause instanceof Error ? cause.message : "Could not advance to the next player."))
       .finally(() => { advanceInFlight.current = false; });
-  }, [saved, room?.status, room?.next_lot_at, activeLot?.id, transitionRemaining, refresh]);
+  }, [saved, room?.status, room?.next_lot_at, activeLot?.id, transitionRemaining, refresh, saleCelebration, unsoldCelebration]);
 
   function downloadSquadPng() {
     if (!saved || !room) return;
@@ -363,7 +375,7 @@ export default function AuctionFloorPage() {
     setPendingCount(n => n + 1);
     try {
       await callRoomRpc("place_auction_bid", { p_lot_id: activeLot.id, p_amount_millions: amount, p_request_id: crypto.randomUUID() }, saved.displayName);
-      triggerHaptic(35);
+      triggerHaptic([35, 25, 45]);
       setCustomBid("");
       await refresh();
     } catch (cause) {
