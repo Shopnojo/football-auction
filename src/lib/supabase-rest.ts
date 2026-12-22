@@ -122,38 +122,21 @@ export async function beginGoogleSignIn(returnTo = "/"): Promise<void> {
   const { verifier, challenge } = await createPkcePair();
   window.localStorage.setItem(OAUTH_KEY, JSON.stringify({ verifier, returnTo: target }));
 
-  let response: Response;
-  if (session?.user?.is_anonymous) {
-    // Link Google to the existing anonymous user so room membership IDs and host rights stay intact.
-    response = await fetch(`${url}/auth/v1/user/identities/authorize`, {
-      method: "POST",
-      headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ provider: "google", redirect_to: redirectTo, code_challenge: challenge, code_challenge_method: "s256" }),
-    });
-  } else if (session) {
-    // A permanent session is already persistent; never replace it just because the button is clicked.
+  if (session && session.user?.is_anonymous === false) {
+    // Keep an established Google session signed in; don't launch another OAuth flow.
     window.localStorage.removeItem(OAUTH_KEY);
-    return;
-  } else {
-    const authorize = new URL(`${url}/auth/v1/authorize`);
-    authorize.searchParams.set("provider", "google");
-    authorize.searchParams.set("redirect_to", redirectTo);
-    authorize.searchParams.set("code_challenge", challenge);
-    authorize.searchParams.set("code_challenge_method", "s256");
-    window.location.assign(authorize.toString());
     return;
   }
 
-  const payload = (await response.json().catch(() => ({}))) as AuthResponse;
-  if (!response.ok) {
-    window.localStorage.removeItem(OAUTH_KEY);
-    throw new Error(payload.msg ?? payload.message ?? payload.error ?? "Could not start Google sign-in. Check that Google OAuth and manual identity linking are enabled in Supabase.");
-  }
-  if (!payload.url) {
-    window.localStorage.removeItem(OAUTH_KEY);
-    throw new Error("Supabase did not return a Google authorization URL.");
-  }
-  window.location.assign(payload.url);
+  // Start a normal Google OAuth sign-in even if an old anonymous session exists.
+  // Manual identity linking is disabled in this Supabase project, and this app is
+  // moving to persistent Google identities rather than anonymous-user linking.
+  const authorize = new URL(`${url}/auth/v1/authorize`);
+  authorize.searchParams.set("provider", "google");
+  authorize.searchParams.set("redirect_to", redirectTo);
+  authorize.searchParams.set("code_challenge", challenge);
+  authorize.searchParams.set("code_challenge_method", "s256");
+  window.location.assign(authorize.toString());
 }
 
 export async function completeGoogleSignIn(code: string): Promise<string> {
