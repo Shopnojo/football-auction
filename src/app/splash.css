@@ -36,7 +36,7 @@
 .splash-wordmark {
   position: absolute;
   left: 50%;
-  top: calc(50% + 58px);
+  top: calc(50% + 68px);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -103,7 +103,7 @@
 }
 @media (max-width: 520px) {
   .splash-mark-stage { width: min(84vw, 340px); }
-  .splash-wordmark { top: calc(50% + 48px); letter-spacing: .12em; }
+  .splash-wordmark { top: calc(50% + 58px); letter-spacing: .12em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .draftledger-splash { animation-duration: 1.2s; }
