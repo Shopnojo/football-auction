@@ -97,6 +97,8 @@ export default function SharedRoomPage() {
 
   const refreshRoom = useCallback(async () => {
     if (!roomId) return;
+    const auth = getStoredAuthSession();
+    if (!auth?.user?.id || auth.user.is_anonymous !== false) throw new Error("Sign in with Google to access this auction.");
     await restoreAnonymousSession();
     const roomRows = await selectRoomRows<Room>("auction_rooms", {
       id: `eq.${roomId}`,
