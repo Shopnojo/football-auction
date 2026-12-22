@@ -174,3 +174,28 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .saved-auction-actions .primary-button{display:flex;align-items:center;gap:10px;white-space:nowrap;padding:0 16px;min-height:44px}
 .saved-auction-status{font:9px var(--mono);letter-spacing:.08em;color:var(--accent)}
 @media(max-width:700px){.saved-auction-wrap{padding:12px 13px 0}.saved-auction-card{align-items:flex-start;flex-direction:column;padding:17px;gap:15px}.saved-auction-actions{width:100%}.saved-auction-actions .primary-button{width:100%;justify-content:space-between}}
+
+
+/* Compact landing experience: authentication first, room actions second. */
+.landing-wrap-simple{width:min(980px,100%);min-height:calc(100vh - 64px);margin:0 auto;padding:clamp(42px,9vh,100px) clamp(18px,5vw,48px);grid-template-columns:1fr;gap:30px;align-content:center;justify-items:center}
+.landing-intro-simple{width:min(100%,620px);text-align:center}
+.landing-intro-simple h1{margin:18px 0 12px;font-size:clamp(42px,7vw,76px)}
+.landing-intro-simple .landing-subtitle{margin:0 auto;max-width:480px}
+.landing-config-simple{width:min(100%,440px);padding:clamp(20px,4vw,32px);display:flex;flex-direction:column;gap:13px;box-shadow:0 14px 45px #00000008}
+.landing-config-simple .google-auth-block{display:flex;flex-direction:column;gap:12px}
+.google-signin-button{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:48px;padding:0 16px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:600 11px var(--mono);letter-spacing:.055em;cursor:pointer;transition:border-color .18s ease,background .18s ease}
+.google-signin-button:hover{border-color:var(--accent);background:var(--surface-alt)}
+.google-signin-button:disabled{opacity:.6;cursor:wait}
+.google-icon{display:block;width:20px;height:20px;flex:none}
+.google-auth-caption{font-size:11px;line-height:1.6;color:var(--muted);text-align:center;margin:0 0 4px}
+.google-auth-error{display:block;color:#b42318;font-size:11px;line-height:1.5}
+.landing-config-simple .landing-submit{min-height:46px;margin:0}
+.landing-manager-form{display:flex;flex-direction:column;gap:12px;width:100%}
+.landing-manager-form h2{margin:0 0 4px;font:600 clamp(28px,4vw,34px)/1.1 var(--display);letter-spacing:-.04em}
+.landing-manager-form h2 span{color:var(--accent)}
+.landing-manager-form label{display:flex;flex-direction:column;gap:7px;margin:0;color:var(--muted);font:10px var(--mono);letter-spacing:.045em}
+.landing-manager-form input{width:100%;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:0;background:var(--surface-alt);color:var(--text);font:14px var(--mono);letter-spacing:0;outline:none}
+.landing-manager-form input:focus{border-color:var(--accent)}
+.landing-manager-form .landing-submit{margin-top:5px}
+.landing-config-simple .google-connected-note{margin:1px 0 0;text-align:center;font-size:9px;line-height:1.5;letter-spacing:.045em;color:var(--muted)}
+@media(max-width:560px){.landing-wrap-simple{padding:40px 16px 28px;gap:25px;min-height:calc(100vh - 58px)}.landing-intro-simple h1{font-size:clamp(40px,12vw,54px)}.landing-config-simple{padding:20px 16px}.google-signin-button{min-height:46px;font-size:10px}.landing-manager-form input{height:43px}}
