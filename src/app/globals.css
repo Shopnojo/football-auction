@@ -110,8 +110,8 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 
 /* Subtle nationality flag watermark on the active player profile. */
 .player-profile-panel{position:relative;isolation:isolate;overflow:hidden}
-.player-flag-watermark{position:absolute;z-index:-1;right:-.08em;top:-.28em;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:clamp(100px,15vw,190px);line-height:1;opacity:.12;filter:saturate(.78);pointer-events:none;user-select:none;transform:rotate(-8deg);transform-origin:center}
-.player-profile-panel>*:not(.player-flag-watermark){position:relative}
+.player-flag-watermark{position:absolute;z-index:0;right:-.08em;top:-.18em;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;font-size:clamp(132px,19vw,230px);line-height:1;opacity:.24;filter:saturate(.92);pointer-events:none;user-select:none;transform:rotate(-8deg);transform-origin:center;text-shadow:0 1px 0 rgba(32,34,30,.05)}
+.player-profile-panel>*:not(.player-flag-watermark){position:relative;z-index:1}
 @media(max-width:560px){.player-flag-watermark{right:-.12em;top:-.1em;font-size:112px;opacity:.1}}
 @media(prefers-reduced-motion:reduce){.player-flag-watermark{transform:none}}
 
@@ -139,7 +139,7 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 
 /* DraftLedger lot transitions: understated unsold treatment and nationality backdrop. */
 .player-portrait{isolation:isolate}
-.player-portrait-flag{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(100px,20vw,210px);line-height:1;opacity:.38;filter:saturate(.78);transform:scale(1.14)}
+.player-portrait-flag{position:absolute;z-index:0;inset:0;display:grid;place-items:center;font-size:clamp(130px,24vw,240px);line-height:1;opacity:.55;filter:saturate(1);transform:scale(1.08);pointer-events:none}
 .player-portrait::after{content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,rgba(251,250,246,.08),rgba(30,29,27,.12));pointer-events:none}
 .unsold-celebration{position:fixed;z-index:80;left:50%;top:50%;width:min(88vw,360px);transform:translate(-50%,-50%);padding:26px 28px;text-align:center;border:1px solid #d8d5ca;border-radius:18px;background:#fbfaf6;box-shadow:0 24px 80px rgba(32,29,24,.18);animation:unsold-stamp-in .52s cubic-bezier(.2,.8,.2,1) both}
 .unsold-celebration span{display:block;font:10px ui-monospace,monospace;letter-spacing:.22em;color:#89867c}
