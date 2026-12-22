@@ -262,3 +262,49 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .theme-dark .player-flag-stage .player-profile-panel .player-rating-seasons{color:#805f51}
 .theme-dark .player-flag-stage .player-profile-panel .text-\\[\\#89867c\\]{color:#5e5c54}
 .theme-dark .player-flag-stage .border-b{border-color:#dedbd2}
+
+/* Auction floor is intentionally dark throughout, including the player stage and all stat tiles. */
+.auction-floor-root{background:#111310!important;color:#f5f4ef!important;color-scheme:dark}
+.auction-floor-root .player-flag-stage{background:#1b1d19!important;color:#f5f4ef!important;border-color:#393c35!important}
+.auction-floor-root .player-flag-stage::before{background-image:linear-gradient(rgba(20,22,18,.78),rgba(20,22,18,.84)),var(--player-flag-image,none)!important}
+.auction-floor-root .player-flag-stage h2,
+.auction-floor-root .player-flag-stage .player-profile-panel,
+.auction-floor-root .player-flag-stage .player-profile-panel strong,
+.auction-floor-root .player-flag-stage .player-profile-panel p,
+.auction-floor-root .player-flag-stage .player-profile-panel span,
+.auction-floor-root .player-flag-stage .current-price-value{color:#f5f4ef!important}
+.auction-floor-root .player-flag-stage .player-profile-panel{background:rgba(18,20,17,.76)!important;border-color:#41453b!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+.auction-floor-root .player-flag-stage .player-profile-panel .rounded-xl:not(.player-rating-card){background:rgba(32,35,29,.9)!important;border-color:#41453b!important;box-shadow:none!important;color:#f5f4ef!important}
+.auction-floor-root .player-flag-stage .player-profile-panel .player-rating-card{background:linear-gradient(145deg,#33251f,#251b17)!important;border-color:#9d5a42!important}
+.auction-floor-root .player-flag-stage .player-profile-panel .player-rating-label,
+.auction-floor-root .player-flag-stage .player-profile-panel .player-rating-scale{color:#e8b6a1!important}
+.auction-floor-root .player-flag-stage .player-profile-panel .player-rating-value{color:#ffcfb9!important}
+.auction-floor-root .player-flag-stage .player-profile-panel .player-rating-seasons{color:#cbb5a9!important}
+.auction-floor-root .player-flag-stage .player-portrait{background:#252822!important}
+.auction-floor-root [class~="bg-[#f0eee7]"],
+.auction-floor-root [class~="bg-[#e8e5dc]"],
+.auction-floor-root [class~="bg-[#d8d5ca]"]{background:#050605!important;color:#f5f4ef!important;border-color:#383b34!important}
+.auction-floor-root [class~="text-[#89867c]"],
+.auction-floor-root [class~="text-[#77766e]"],
+.auction-floor-root [class~="text-[#5e5c54]"]{color:#c1c4ba!important}
+.auction-floor-root [class~="border-[#e6e3da]"],
+.auction-floor-root [class~="border-[#e1ded5]"]{border-color:#393c35!important}
+.auction-floor-root .team-card,
+.auction-floor-root .auction-team-card{background:#1b1d19!important;color:#f5f4ef!important;border-color:#45483f!important}
+.auction-floor-root .team-card *,
+.auction-floor-root .auction-team-card *{color:inherit}
+.auction-floor-root .auction-countdown,
+.auction-floor-root .auction-countdown:not(.is-critical):not(.is-final){background:#050505!important;color:#fff!important;border:1px solid #414141!important}
+.auction-floor-root .auction-countdown span,
+.auction-floor-root .auction-countdown strong{color:#fff!important}
+.auction-floor-root input,
+.auction-floor-root select,
+.auction-floor-root textarea{background:#090a08!important;color:#f5f4ef!important;border-color:#41443c!important}
+.auction-floor-root input::placeholder,
+.auction-floor-root textarea::placeholder{color:#9da095!important}
+.auction-floor-root .bg-red-50{background:#382321!important}
+.auction-floor-root .text-red-800{color:#ffb6a9!important}
+.auction-floor-root .border-red-300{border-color:#7a433a!important}
+.auction-floor-root .bg-green-50{background:#202f23!important}
+.auction-floor-root .text-green-800{color:#bfe8c3!important}
+.auction-floor-root .border-green-300{border-color:#426747!important}
