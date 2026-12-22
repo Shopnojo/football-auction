@@ -1,13 +1,14 @@
 const SESSION_KEY = "draftledger.auth.session.v1";
+const OAUTH_KEY = "draftledger.auth.google.pending.v1";
 
-type AuthUser = { id: string; is_anonymous?: boolean; user_metadata?: Record<string, unknown> };
+type AuthUser = { id: string; is_anonymous?: boolean; user_metadata?: Record<string, unknown>; app_metadata?: Record<string, unknown> };
 type AuthSession = {
   access_token: string;
   refresh_token: string;
   expires_at: number;
   user: AuthUser;
 };
-type AuthResponse = Partial<AuthSession> & { expires_in?: number; error?: string; msg?: string; message?: string };
+type AuthResponse = Partial<AuthSession> & { expires_in?: number; error?: string; msg?: string; message?: string; url?: string };
 type SupabaseConfig = { url: string; key: string };
 
 // Serialize refresh-token rotation across concurrent API calls.
@@ -32,9 +33,13 @@ function readStoredSession(): AuthSession | null {
   }
 }
 
+export function getStoredAuthSession(): AuthSession | null {
+  return readStoredSession();
+}
+
 function storeSession(session: AuthResponse): AuthSession {
   if (!session.access_token || !session.refresh_token || !session.user?.id) {
-    throw new Error("Supabase Auth did not return a complete session. Check that anonymous sign-ins are enabled.");
+    throw new Error("Supabase Auth did not return a complete session. Check the Google OAuth configuration.");
   }
   const normalized: AuthSession = {
     access_token: session.access_token,
@@ -65,7 +70,7 @@ async function refreshStoredSession(existing: AuthSession): Promise<AuthSession>
     return existing;
   }
   if (!existing.refresh_token) {
-    throw new Error("The saved guest session is incomplete. Return to the original browser session or contact the room host.");
+    throw new Error("Your saved sign-in session is incomplete. Sign in with Google again.");
   }
   if (!refreshInFlight) {
     refreshInFlight = authRequest("token?grant_type=refresh_token", { refresh_token: existing.refresh_token })
@@ -75,14 +80,14 @@ async function refreshStoredSession(existing: AuthSession): Promise<AuthSession>
   try {
     return await refreshInFlight;
   } catch {
-    throw new Error("Your guest session could not be refreshed. Room membership is tied to this guest identity. Do not clear site data; return to the same browser and try again.");
+    throw new Error("Your saved sign-in session could not be refreshed. Please sign in with Google again.");
   }
 }
 
 export async function restoreAnonymousSession(): Promise<AuthSession> {
   const existing = readStoredSession();
   if (!existing?.user?.id || !existing.refresh_token) {
-    throw new Error("Your saved guest identity is missing. For security, DraftLedger cannot create a new identity and silently attach it to your existing team. Return to the original browser session.");
+    throw new Error("Your saved sign-in is missing. Use Continue with Google to recover your DraftLedger identity.");
   }
   return refreshStoredSession(existing);
 }
@@ -93,6 +98,82 @@ export async function ensureAnonymousSession(displayName: string): Promise<AuthS
     return refreshStoredSession(existing);
   }
   return storeSession(await authRequest("signup", { data: { display_name: displayName.trim().slice(0, 40) } }));
+}
+
+function base64Url(bytes: Uint8Array): string {
+  let binary = "";
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function createPkcePair(): Promise<{ verifier: string; challenge: string }> {
+  const random = crypto.getRandomValues(new Uint8Array(32));
+  const verifier = base64Url(random);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return { verifier, challenge: base64Url(new Uint8Array(digest)) };
+}
+
+export async function beginGoogleSignIn(returnTo = "/"): Promise<void> {
+  const { url, key } = getConfig();
+  const existing = readStoredSession();
+  const session = existing?.user?.id && existing.refresh_token ? await refreshStoredSession(existing) : null;
+  const target = returnTo.startsWith("/") && !returnTo.startsWith("//") ? returnTo : "/";
+  const redirectTo = `${window.location.origin}/auth/callback`;
+  const { verifier, challenge } = await createPkcePair();
+  window.localStorage.setItem(OAUTH_KEY, JSON.stringify({ verifier, returnTo: target }));
+
+  let response: Response;
+  if (session?.user?.is_anonymous) {
+    // Link Google to the existing anonymous user so room membership IDs and host rights stay intact.
+    response = await fetch(`${url}/auth/v1/user/identities/authorize`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: "google", redirect_to: redirectTo, code_challenge: challenge, code_challenge_method: "s256" }),
+    });
+  } else if (session) {
+    // A permanent session is already persistent; never replace it just because the button is clicked.
+    window.localStorage.removeItem(OAUTH_KEY);
+    return;
+  } else {
+    const authorize = new URL(`${url}/auth/v1/authorize`);
+    authorize.searchParams.set("provider", "google");
+    authorize.searchParams.set("redirect_to", redirectTo);
+    authorize.searchParams.set("code_challenge", challenge);
+    authorize.searchParams.set("code_challenge_method", "s256");
+    window.location.assign(authorize.toString());
+    return;
+  }
+
+  const payload = (await response.json().catch(() => ({}))) as AuthResponse;
+  if (!response.ok) {
+    window.localStorage.removeItem(OAUTH_KEY);
+    throw new Error(payload.msg ?? payload.message ?? payload.error ?? "Could not start Google sign-in. Check that Google OAuth and manual identity linking are enabled in Supabase.");
+  }
+  if (!payload.url) {
+    window.localStorage.removeItem(OAUTH_KEY);
+    throw new Error("Supabase did not return a Google authorization URL.");
+  }
+  window.location.assign(payload.url);
+}
+
+export async function completeGoogleSignIn(code: string): Promise<string> {
+  const { url, key } = getConfig();
+  let pending: { verifier?: string; returnTo?: string } | null = null;
+  try { pending = JSON.parse(window.localStorage.getItem(OAUTH_KEY) ?? "null") as { verifier?: string; returnTo?: string } | null; } catch { /* handled below */ }
+  if (!pending?.verifier) throw new Error("The Google sign-in could not be verified in this browser. Start sign-in again on this device.");
+  const response = await fetch(`${url}/auth/v1/token?grant_type=pkce`, {
+    method: "POST",
+    headers: { apikey: key, "Content-Type": "application/json" },
+    body: JSON.stringify({ auth_code: code, code_verifier: pending.verifier }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as AuthResponse;
+  if (!response.ok) {
+    throw new Error(payload.msg ?? payload.message ?? payload.error ?? "Google sign-in failed. Please try again.");
+  }
+  storeSession(payload);
+  window.localStorage.removeItem(OAUTH_KEY);
+  const target = pending.returnTo;
+  return target && target.startsWith("/") && !target.startsWith("//") ? target : "/";
 }
 
 export async function callRoomRpc<T>(functionName: string, args: Record<string, unknown>, displayName: string): Promise<T> {
