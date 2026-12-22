@@ -121,6 +121,11 @@ export default function AuctionFloorPage() {
   const roomId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("roomId") ?? "" : "";
 
   useEffect(() => {
+    const clock = window.setInterval(() => setPresenceNow(Date.now()), 1000);
+    return () => window.clearInterval(clock);
+  }, []);
+
+  useEffect(() => {
     try {
       const value = window.localStorage.getItem(SESSION_KEY);
       if (value) {
@@ -135,6 +140,12 @@ export default function AuctionFloorPage() {
   const refresh = useCallback(async () => {
     if (!saved) return;
     await restoreAnonymousSession();
+    if (Date.now() - lastPresenceHeartbeat.current >= 8000) {
+      await callRoomRpc("heartbeat_auction_room_presence", { p_room_id: saved.roomId }, saved.displayName);
+      lastPresenceHeartbeat.current = Date.now();
+    }
+    const readiness = await callRoomRpc<ResumePresence>("get_auction_resume_readiness", { p_room_id: saved.roomId }, saved.displayName);
+    setResumePresence(readiness);
     const rooms = await selectRoomRows<Room>("auction_rooms", { id: `eq.${saved.roomId}`, select: "id,name,status,starts_at,manager_count,purse_millions,squad_size,bid_timer_seconds,bid_increment_millions,next_lot_at,pause_requested" }, saved.displayName);
     if (!rooms[0]) throw new Error("This room is unavailable to your session.");
     const [members, participantRows, lotRows] = await Promise.all([
@@ -373,7 +384,7 @@ export default function AuctionFloorPage() {
     link.click();
   }
   async function pauseAuction() {
-    if (!saved || saved.role !== "host" || !room) return;
+    if (!saved || saved.role !== "host" || !room || !resumePresence?.all_present) return;
     setError("");
     try {
       await callRoomRpc("request_auction_pause", { p_room_id: saved.roomId }, saved.displayName);
