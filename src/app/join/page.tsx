@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowLeft, LoaderCircle, ShieldCheck, Users } from "lucide-react";
 import Link from "next/link";
-import { callRoomRpc, ensureAnonymousSession, sha256Hex } from "@/lib/supabase-rest";
+import { beginGoogleSignIn, callRoomRpc, ensureAnonymousSession, getStoredAuthSession, sha256Hex } from "@/lib/supabase-rest";
 
 type JoinResult = {
   room_id: string;
@@ -29,10 +29,24 @@ export default function JoinRoomPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [googleReady, setGoogleReady] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+  const [googleError, setGoogleError] = useState("");
 
   useEffect(() => {
     const token = new URLSearchParams(window.location.search).get("invite") ?? "";
     if (token) setInviteInput(token);
+    const session = getStoredAuthSession();
+    setGoogleReady(Boolean(session?.user?.id && session.user.is_anonymous === false));
+    try {
+      const draft = JSON.parse(window.sessionStorage.getItem("draftledger.join.form.v1") ?? "null") as { displayName?: string; teamName?: string; inviteInput?: string } | null;
+      if (draft) {
+        if (draft.displayName) setDisplayName(draft.displayName);
+        if (draft.teamName) setTeamName(draft.teamName);
+        if (draft.inviteInput) setInviteInput(draft.inviteInput);
+        window.sessionStorage.removeItem("draftledger.join.form.v1");
+      }
+    } catch { window.sessionStorage.removeItem("draftledger.join.form.v1"); }
   }, []);
 
   async function joinRoom(event: FormEvent<HTMLFormElement>) {
@@ -44,6 +58,8 @@ export default function JoinRoomPage() {
       if (!displayName.trim() || !teamName.trim()) {
         throw new Error("Enter your display name and team name.");
       }
+      const auth = getStoredAuthSession();
+      if (!auth?.user?.id || auth.user.is_anonymous !== false) throw new Error("Continue with Google first so your manager identity can be restored across devices.");
       const token = tokenFromInput(inviteInput);
       if (!/^(?:[0-9a-f]{32}|[0-9a-f]{64})$/i.test(token)) {
         throw new Error("Paste a valid DraftLedger invitation link or invitation token.");
@@ -100,7 +116,7 @@ export default function JoinRoomPage() {
             </div>
             <div className="mt-5 flex items-start gap-3">
               <div className="grid h-10 w-10 shrink-0 place-items-center border border-[#d8d5ca] bg-[#fbfaf6] text-[#719b37]"><ShieldCheck size={17} /></div>
-              <div><strong className="block text-sm">Guest access, no password</strong><p className="mt-1 text-xs leading-5 text-[#77766e]">The invitation token is hashed before validation, and membership is created by a database function.</p></div>
+              <div><strong className="block text-sm">Persistent Google sign-in</strong><p className="mt-1 text-xs leading-5 text-[#77766e]">Your Google identity is linked to your manager membership, so you can return from another device.</p></div>
             </div>
           </section>
 
@@ -109,6 +125,7 @@ export default function JoinRoomPage() {
             <h2 className="font-serif text-3xl">Pick your <em className="text-[#9d321c]">side.</em></h2>
             <p className="mb-7 mt-2 text-sm leading-6 text-[#77766e]">Enter your details below to take an available manager slot.</p>
 
+            {!googleReady ? <div className="google-auth-block mb-5"><button type="button" className="google-signin-button" disabled={googleBusy} onClick={async()=>{setGoogleBusy(true);setGoogleError("");window.sessionStorage.setItem("draftledger.join.form.v1",JSON.stringify({displayName,teamName,inviteInput}));try{await beginGoogleSignIn("/join")}catch(e){setGoogleError(e instanceof Error?e.message:"Could not start Google sign-in.");setGoogleBusy(false)}}}><span className="google-mark">G</span>{googleBusy?"CONNECTING TO GOOGLE…":"CONTINUE WITH GOOGLE"}</button><p>Sign in once to return to your auction from any device.</p>{googleError&&<small role="status">{googleError}</small>}</div> : <p className="mb-5 text-xs text-[#719b37]">✓ GOOGLE ACCOUNT CONNECTED · YOU WILL STAY SIGNED IN</p>}
             <form className="grid gap-4" onSubmit={joinRoom}>
               <label className="grid gap-2 text-[10px] tracking-wider text-[#77766e]">
                 DISPLAY NAME
@@ -131,7 +148,7 @@ export default function JoinRoomPage() {
             <p className="mt-5 border-t border-[#e4e1d8] pt-4 text-[10px] leading-5 text-[#77766e]">Only the invitation link grants access to the intended room. Room membership and bids are validated server-side.</p>
           </section>
         </div>
-        <footer className="mt-12 flex items-center justify-between border-t border-[#d8d5ca] pt-4 font-mono text-[9px] tracking-widest text-[#77766e]"><span>◈ DRAFTLEDGER</span><span>JOIN ROOM / GUEST ACCESS</span></footer>
+        <footer className="mt-12 flex items-center justify-between border-t border-[#d8d5ca] pt-4 font-mono text-[9px] tracking-widest text-[#77766e]"><span>◈ DRAFTLEDGER</span><span>JOIN ROOM / GOOGLE IDENTITY</span></footer>
       </div>
     </main>
   );
