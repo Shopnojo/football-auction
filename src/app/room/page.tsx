@@ -386,7 +386,7 @@ export default function SharedRoomPage() {
       <div className="mx-auto max-w-5xl">
         <header className="mb-8 flex items-center justify-between border-b border-[#d8d5ca] pb-4">
           <Link href="/" className="flex items-center gap-2 font-mono text-xs font-bold tracking-widest"><span className="text-xl text-[#9d321c]">◈</span>DRAFTLEDGER<span className="text-[#9d321c]">.</span></Link>
-          <Link href="/" className="flex items-center gap-2 text-xs text-[#77766e] hover:text-[#9d321c]"><ArrowLeft size={14}/>Back to demo</Link>
+          <Link href="/" className="flex items-center gap-2 text-xs text-[#77766e] hover:text-[#9d321c]"><ArrowLeft size={14}/>Home</Link>
         </header>
 
         {!room ? (
