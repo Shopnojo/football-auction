@@ -30,7 +30,7 @@ export default function AuthCallbackPage() {
   return (
     <main className="app-shell theme-dark min-h-screen px-5 py-16">
       <section className="mx-auto mt-16 max-w-lg border border-[var(--line)] bg-[var(--surface)] p-8 text-center shadow-[0_14px_45px_#00000008]">
-        <div className="mx-auto mb-5 grid h-12 w-12 place-items-center border border-[#d8d5ca] text-[var(--accent)]">
+        <div className="mx-auto mb-5 grid h-12 w-12 place-items-center border border-[var(--line)] text-[var(--accent)]">
           {failed ? <ShieldCheck size={22} /> : <LoaderCircle size={22} className="animate-spin" />}
         </div>
         <p className="font-mono text-[10px] tracking-[.18em] text-[#9d321c]">DRAFTLEDGER / GOOGLE SIGN-IN</p>
