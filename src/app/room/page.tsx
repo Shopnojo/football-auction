@@ -30,8 +30,6 @@ export default function SharedRoomPage() {
   const [managerCount, setManagerCount] = useState(2);
   const [purse, setPurse] = useState(500);
   const [squadSize, setSquadSize] = useState(25);
-  const [timer, setTimer] = useState(30);
-  const [increment, setIncrement] = useState(0.5);
   const [inviteInput, setInviteInput] = useState("");
   const [isInviteLanding, setIsInviteLanding] = useState(false);
   const [inviteToken, setInviteToken] = useState("");
@@ -73,13 +71,9 @@ export default function SharedRoomPage() {
     const count = Number(params.get("managerCount"));
     const roomPurse = Number(params.get("purse"));
     const size = Number(params.get("squadSize"));
-    const bidTimer = Number(params.get("timer"));
-    const bidIncrement = Number(params.get("increment"));
     if (Number.isInteger(count) && count >= 2 && count <= 8) setManagerCount(count);
     if (Number.isFinite(roomPurse) && roomPurse > 0) setPurse(roomPurse);
     if (Number.isInteger(size) && size >= 2 && size <= 40) setSquadSize(size);
-    if ([15, 20, 30, 45, 60].includes(bidTimer)) setTimer(bidTimer);
-    if ([0.25, 0.5, 1].includes(bidIncrement)) setIncrement(bidIncrement);
     const savedRoomId = params.get("roomId");
     if (savedRoomId) {
       try {
@@ -221,8 +215,8 @@ export default function SharedRoomPage() {
         p_manager_count: managerCount,
         p_purse_millions: purse,
         p_squad_size: squadSize,
-        p_bid_timer_seconds: timer,
-        p_bid_increment_millions: increment,
+        p_bid_timer_seconds: 15,
+        p_bid_increment_millions: 0.5,
         p_display_name: displayName.trim(),
         p_team_name: teamName.trim(),
         p_invite_token_hash: tokenHash,
@@ -426,8 +420,7 @@ export default function SharedRoomPage() {
                   <label className="grid gap-1 text-xs">Managers<select className="rounded border border-[#d8d5ca] bg-white px-3 py-2" value={managerCount} onChange={e=>setManagerCount(Number(e.target.value))}>{[2,3,4,5,6,7,8].map(n=><option key={n} value={n}>{n}</option>)}</select></label>
                   <label className="grid gap-1 text-xs">Purse (£M)<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" type="number" min={1} max={10000} required value={purse} onChange={e=>setPurse(Number(e.target.value))}/></label>
                   <label className="grid gap-1 text-xs">Squad size<input className="rounded border border-[#d8d5ca] bg-white px-3 py-2" type="number" min={2} max={40} required value={squadSize} onChange={e=>setSquadSize(Number(e.target.value))}/></label>
-                  <label className="grid gap-1 text-xs">Bid timer<select className="rounded border border-[#d8d5ca] bg-white px-3 py-2" value={timer} onChange={e=>setTimer(Number(e.target.value))}>{[15,20,30,45,60].map(n=><option key={n} value={n}>{n}s</option>)}</select></label>
-                  <label className="grid gap-1 text-xs">Bid increment<select className="rounded border border-[#d8d5ca] bg-white px-3 py-2" value={increment} onChange={e=>setIncrement(Number(e.target.value))}><option value={0.25}>£0.25M</option><option value={0.5}>£0.5M</option><option value={1}>£1M</option></select></label>
+                  <div className="col-span-2 rounded bg-[#f2f0e9] px-3 py-3 text-xs text-[#77766e]"><strong className="block text-[#20221e]">Fixed auction rules</strong><span>Rolling 15-second bid timer · £0.5M minimum increment · 15-second transition between players.</span></div>
                 </div>
                 <button disabled={busy} className="flex items-center justify-center gap-2 rounded bg-[#9d321c] px-4 py-3 text-xs font-semibold tracking-wider text-white disabled:opacity-50">{busy?<LoaderCircle size={15} className="animate-spin"/>:"CREATE ROOM & INVITE"}</button>
               </form>

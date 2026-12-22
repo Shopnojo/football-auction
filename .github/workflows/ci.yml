@@ -22,6 +22,10 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Run ESLint
+        run: npm run lint
+      - name: Check TypeScript types
+        run: npx tsc --noEmit
       - name: Run unit tests
         run: npm test
       - name: Build production app

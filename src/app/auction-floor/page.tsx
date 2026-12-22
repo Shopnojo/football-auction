@@ -75,6 +75,7 @@ export default function AuctionFloorPage() {
   const toastTimer = useRef<number | null>(null);
   const saleTimer = useRef<number | null>(null);
   const celebrationTimer = useRef<number | null>(null);
+  const lastHapticCountdown = useRef<{ lotId: string; second: number } | null>(null);
   const roomId = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("roomId") ?? "" : "";
 
   useEffect(() => {
@@ -221,6 +222,20 @@ export default function AuctionFloorPage() {
     const tick = () => setRemaining(Math.max(0, Math.ceil((new Date(activeLot.ends_at as string).getTime() - Date.now()) / 1000)));
     tick(); const id = window.setInterval(tick, 250); return () => window.clearInterval(id);
   }, [activeLot?.id, activeLot?.ends_at]);
+
+  useEffect(() => {
+    if (room?.status !== "live" || !activeLot || remaining <= 0 || remaining > 10) return;
+    const previous = lastHapticCountdown.current;
+    if (previous?.lotId === activeLot.id && previous.second === remaining) return;
+    if (previous?.lotId !== activeLot.id) {
+      lastHapticCountdown.current = { lotId: activeLot.id, second: remaining };
+      return;
+    }
+    lastHapticCountdown.current = { lotId: activeLot.id, second: remaining };
+    // Physical vibration is best-effort on supported mobile browsers. The CSS heartbeat
+    // below remains the universal visual countdown cue on desktop and unsupported devices.
+    triggerHaptic(remaining <= 2 ? [28, 34, 28] : remaining <= 5 ? 22 : 10);
+  }, [room?.status, activeLot?.id, remaining]);
 
   useEffect(() => {
     if (!room?.next_lot_at) { setTransitionRemaining(0); return; }
@@ -398,8 +413,8 @@ export default function AuctionFloorPage() {
         {activeLot ? <div className="grid min-w-0 gap-4">
           <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(280px,.78fr)_minmax(0,2fr)]">
             <aside className="min-w-0">{(() => { const own = memberships.find(m => m.id === saved.membershipId); return own ? renderTeamCard(own, Math.max(0, memberships.findIndex(m => m.id === own.id))) : <div className="rounded-2xl border border-dashed border-[#d8d5ca] p-4 text-sm text-[#89867c]">Loading your team card…</div>; })()}</aside>
-          <section className="player-card-enter min-w-0 overflow-hidden rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#e6e3da] px-5 py-4"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#89867c]">LOT {activeLot.lot_number} · {queuedCount} PLAYERS IN QUEUE</p><h2 className="mt-1 font-serif text-2xl sm:text-3xl">{player?.full_name ?? "Loading player…"}</h2></div><div className={`min-w-[82px] rounded-xl px-3 py-2 text-center ${remaining <= 5 ? "bg-[#9d321c] text-white" : "bg-[#f0eee7]"}`}><span className="block text-[9px] tracking-widest">TIME LEFT</span><strong className="font-mono text-2xl">{String(Math.floor(remaining / 60)).padStart(2,"0")}:{String(remaining % 60).padStart(2,"0")}</strong></div></div>
+          <section key={activeLot.id} className="player-card-enter min-w-0 overflow-hidden rounded-2xl border border-[#d8d5ca] bg-[#fbfaf6] shadow-sm">
+            <div className="flex items-center justify-between border-b border-[#e6e3da] px-5 py-4"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#89867c]">LOT {activeLot.lot_number} · {queuedCount} PLAYERS IN QUEUE</p><h2 className="mt-1 font-serif text-2xl sm:text-3xl">{player?.full_name ?? "Loading player…"}</h2></div><div className={`auction-countdown min-w-[82px] rounded-xl px-3 py-2 text-center ${remaining <= 5 ? "bg-[#9d321c] text-white" : "bg-[#f0eee7]"} ${remaining <= 3 ? "is-final" : remaining <= 5 ? "is-critical" : remaining <= 10 ? "is-urgent" : ""}`}><span className="block text-[9px] tracking-widest">TIME LEFT</span><strong className="font-mono text-2xl">{String(Math.floor(remaining / 60)).padStart(2,"0")}:{String(remaining % 60).padStart(2,"0")}</strong></div></div>
             <div className="grid gap-5 p-5 md:grid-cols-[minmax(130px,.8fr)_minmax(0,1.2fr)] md:items-center">
               <div className="mx-auto flex w-full max-w-[240px] flex-col items-center">
                 <div className="relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#e8e5dc]">{player?.photo_url ? <img src={player.photo_url} alt={player.full_name} className="h-full w-full object-cover" /> : <div className="grid h-24 w-24 place-items-center rounded-full bg-[#d8d5ca] text-4xl text-[#77766e]"><Gavel size={42}/></div>}</div>
@@ -416,7 +431,7 @@ export default function AuctionFloorPage() {
                   <div className="col-span-2 rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">League</span><strong>{player?.current_league_name ?? "—"}</strong></div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <div className={`current-price-panel price-tier-${priceTier} rounded-xl border p-3`}><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Current bid</span><strong className="current-price-value mt-1 block text-xl">{activeLot.current_bid_millions == null ? "No bids" : money(Number(activeLot.current_bid_millions))}</strong></div>
+                  <div key={activeLot.id + "-" + (activeLot.current_bid_millions ?? "opening")} className={`current-price-panel price-tier-${priceTier} rounded-xl border p-3`}><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Current bid</span><strong className="current-price-value mt-1 block text-xl">{activeLot.current_bid_millions == null ? "No bids" : money(Number(activeLot.current_bid_millions))}</strong></div>
                   <div className="rounded-xl border border-[#e1ded5] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Leading team</span><strong className="mt-1 block truncate text-sm">{leadingTeam?.team_name ?? "No bids yet"}</strong></div>
                 </div>
                 {pendingCount > 0 && <p className="mt-3 flex items-center gap-2 text-xs text-[#77766e]"><LoaderCircle size={14} className="animate-spin"/>{pendingCount} bid request(s) pending</p>}

@@ -1,15 +1,14 @@
-import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals.js";
-import nextTs from "eslint-config-next/typescript.js";
+import { globalIgnores } from "eslint/config";
+import { createRequire } from "node:module";
+import { FlatCompat } from "@eslint/eslintrc";
 
-const normalizeConfigs = (value) => {
-  if (Array.isArray(value)) return value;
-  if (Array.isArray(value?.default)) return value.default;
-  return value ? [value] : [];
-};
+const require = createRequire(import.meta.url);
+const compat = new FlatCompat({
+  baseDirectory: process.cwd(),
+  resolvePluginsRelativeTo: process.cwd(),
+});
 
-export default defineConfig([
-  ...normalizeConfigs(nextVitals),
-  ...normalizeConfigs(nextTs),
+export default [
+  ...compat.extends("next/core-web-vitals", "next/typescript"),
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
-]);
+];
