@@ -46,6 +46,11 @@ const nationalityFlag = (nationality?: string | null) => {
   if (!code) return null;
   return code === "XK" ? "🇽🇰" : String.fromCodePoint(...code.split("").map(letter => 127397 + letter.charCodeAt(0)));
 };
+const nationalityFlagUrl = (nationality?: string | null) => {
+  const key = nationality?.trim().toLocaleLowerCase();
+  const code = key ? NATIONALITY_CODES[key] : undefined;
+  return code && code !== "XK" ? `https://flagcdn.com/w320/${code.toLowerCase()}.png` : null;
+};
 
 export default function AuctionFloorPage() {
   const [saved, setSaved] = useState<SavedSession | null>(null);
@@ -439,11 +444,11 @@ export default function AuctionFloorPage() {
             <div className="flex items-center justify-between border-b border-[#e6e3da] px-5 py-4"><div><p className="font-mono text-[10px] tracking-[.2em] text-[#89867c]">LOT {activeLot.lot_number} · {queuedCount} PLAYERS IN QUEUE</p><h2 className="mt-1 font-serif text-2xl sm:text-3xl">{player?.full_name ?? "Loading player…"}</h2></div><div className={`auction-countdown min-w-[82px] rounded-xl px-3 py-2 text-center ${remaining <= 5 ? "bg-[#9d321c] text-white" : "bg-[#f0eee7]"} ${remaining <= 3 ? "is-final" : remaining <= 5 ? "is-critical" : remaining <= 10 ? "is-urgent" : ""}`}><span className="block text-[9px] tracking-widest">TIME LEFT</span><strong className="font-mono text-2xl">{String(Math.floor(remaining / 60)).padStart(2,"0")}:{String(remaining % 60).padStart(2,"0")}</strong></div></div>
             <div className="grid gap-5 p-5 md:grid-cols-[minmax(130px,.8fr)_minmax(0,1.2fr)] md:items-center">
               <div className="mx-auto flex w-full max-w-[240px] flex-col items-center">
-                <div className="player-portrait relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#e8e5dc]">{nationalityFlag(player?.nationality) && <span className="player-portrait-flag" aria-hidden="true">{nationalityFlag(player?.nationality)}</span>}{player?.photo_url ? <img src={player.photo_url} alt={player.full_name} className="relative z-[1] h-full w-full object-contain object-bottom" /> : <div className="relative z-[1] grid h-24 w-24 place-items-center rounded-full bg-[#d8d5ca] text-4xl text-[#77766e]"><Gavel size={42}/></div>}</div>
+                <div className="player-portrait relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden rounded-2xl bg-[#e8e5dc]">{nationalityFlagUrl(player?.nationality) && <img className="player-portrait-flag" src={nationalityFlagUrl(player?.nationality) ?? undefined} alt="" aria-hidden="true" onError={event => { event.currentTarget.style.display = "none"; }} />}{player?.photo_url ? <img src={player.photo_url} alt={player.full_name} className="relative z-[1] h-full w-full object-contain object-bottom" /> : <div className="relative z-[1] grid h-24 w-24 place-items-center rounded-full bg-[#d8d5ca] text-4xl text-[#77766e]"><Gavel size={42}/></div>}</div>
                 <p className="mt-2 text-[10px] uppercase tracking-[.2em] text-[#89867c]">Player on the block</p>
               </div>
               <div className="player-profile-panel min-w-0">
-                {nationalityFlag(player?.nationality) && <span className="player-flag-watermark" aria-hidden="true">{nationalityFlag(player?.nationality)}</span>}
+                {nationalityFlagUrl(player?.nationality) && <img className="player-flag-watermark" src={nationalityFlagUrl(player?.nationality) ?? undefined} alt="" aria-hidden="true" onError={event => { event.currentTarget.style.display = "none"; }} />}
                 <p className="mb-3 font-mono text-[10px] tracking-[.18em] text-[#89867c]">PLAYER PROFILE</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-xl bg-[#f0eee7] p-3"><span className="block text-[9px] uppercase tracking-wider text-[#89867c]">Age</span><strong>{player?.age ?? "—"}</strong></div>
