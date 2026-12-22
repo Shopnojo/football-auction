@@ -225,3 +225,13 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .landing-logout-button{min-width:132px;min-height:38px;padding:0 20px;background:var(--surface);color:var(--text);border-color:var(--line);box-shadow:0 5px 24px #0002;font-size:10px;letter-spacing:.08em}
 .theme-dark .landing-logout-button{background:var(--surface);color:var(--text);border-color:var(--line)}
 @media(max-width:560px){.landing-logout-wrap{bottom:12px}.landing-logout-button{min-height:36px}}
+
+/* Keep semantic status surfaces readable in the shared dark theme. */
+.theme-dark .bg-red-50{background:#382321!important}
+.theme-dark .text-red-800{color:#ffb6a9!important}
+.theme-dark .border-red-300{border-color:#7a433a!important}
+.theme-dark .bg-green-50{background:#202f23!important}
+.theme-dark .text-green-800{color:#bfe8c3!important}
+.theme-dark .border-green-300{border-color:#426747!important}
+.theme-dark input,.theme-dark select,.theme-dark textarea{background-color:var(--input-bg);color:var(--text);border-color:var(--line)}
+.theme-dark input::placeholder,.theme-dark textarea::placeholder{color:var(--muted)}
