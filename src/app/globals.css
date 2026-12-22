@@ -235,3 +235,30 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .theme-dark .border-green-300{border-color:#426747!important}
 .theme-dark input,.theme-dark select,.theme-dark textarea{background-color:var(--input-bg);color:var(--text);border-color:var(--line)}
 .theme-dark input::placeholder,.theme-dark textarea::placeholder{color:var(--muted)}
+
+/* Auction floor contrast pass: timer and purse/squad counters use black cards. */
+.theme-dark .auction-countdown,
+.theme-dark .auction-countdown:not(.is-critical):not(.is-final){background:#050505!important;color:#fff!important;border:1px solid #414141}
+.theme-dark .auction-countdown span,
+.theme-dark .auction-countdown strong{color:#fff!important}
+.theme-dark .team-card .grid.grid-cols-2>div.rounded-lg{background:#050505!important;color:#fff!important;border:1px solid #353535}
+.theme-dark .team-card .grid.grid-cols-2>div.rounded-lg span{color:#bcbcbc!important}
+.theme-dark .team-card .grid.grid-cols-2>div.rounded-lg strong{color:#fff!important}
+
+/* Keep the player card light, with consistently dark, legible typography. */
+.theme-dark .player-flag-stage{background-color:#fff;color:#20221e}
+.theme-dark .player-flag-stage::before{background-image:linear-gradient(rgba(255,255,255,.88),rgba(255,255,255,.91)),var(--player-flag-image,none)}
+.theme-dark .player-flag-stage h2,
+.theme-dark .player-flag-stage .player-profile-panel,
+.theme-dark .player-flag-stage .player-profile-panel strong,
+.theme-dark .player-flag-stage .player-profile-panel p,
+.theme-dark .player-flag-stage .player-profile-panel span,
+.theme-dark .player-flag-stage .current-price-value{color:#20221e}
+.theme-dark .player-flag-stage .player-profile-panel .rounded-xl:not(.player-rating-card){background:rgba(255,255,255,.82);border-color:#dedbd2;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.theme-dark .player-flag-stage .player-profile-panel .player-rating-card{background:linear-gradient(145deg,#fff8f2 0%,#f7dfd1 100%)}
+.theme-dark .player-flag-stage .player-profile-panel .player-rating-label,
+.theme-dark .player-flag-stage .player-profile-panel .player-rating-scale{color:#79402e}
+.theme-dark .player-flag-stage .player-profile-panel .player-rating-value{color:#762713}
+.theme-dark .player-flag-stage .player-profile-panel .player-rating-seasons{color:#805f51}
+.theme-dark .player-flag-stage .player-profile-panel .text-\\[\\#89867c\\]{color:#5e5c54}
+.theme-dark .player-flag-stage .border-b{border-color:#dedbd2}
