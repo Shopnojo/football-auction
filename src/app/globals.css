@@ -159,3 +159,18 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .player-flag-stage .player-profile-panel .rounded-xl{background-color:transparent}
 .player-flag-stage .player-profile-panel .player-rating-card{background:linear-gradient(145deg,rgba(255,242,233,.96),rgba(247,223,209,.94))}
 @media(max-width:560px){.player-flag-stage::before{background-position:center;background-size:cover}.player-flag-stage .player-profile-panel{padding:7px}}
+
+
+/* Glass-morphism on the player details area: keep the flag visible and type readable. */
+.player-flag-stage .player-profile-panel{background:rgba(251,250,246,.20);border:1px solid rgba(255,255,255,.36);box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 8px 24px rgba(32,34,30,.045);backdrop-filter:blur(12px) saturate(1.08);-webkit-backdrop-filter:blur(12px) saturate(1.08)}
+.player-flag-stage .player-profile-panel .rounded-xl:not(.player-rating-card){background:rgba(251,250,246,.20);border:1px solid rgba(255,255,255,.30);box-shadow:inset 0 1px 0 rgba(255,255,255,.34);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.player-flag-stage .player-profile-panel .player-rating-card{backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.saved-auction-wrap{width:min(1280px,100%);margin:0 auto;padding:20px clamp(18px,5vw,82px) 0}
+.saved-auction-card{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 24px;border:1px solid var(--line);background:linear-gradient(120deg,var(--surface),color-mix(in srgb,var(--accent-soft) 50%,var(--surface)));box-shadow:0 10px 30px #00000008}
+.saved-auction-card h2{margin:7px 0 5px;font:600 clamp(22px,2.4vw,30px)/1.1 var(--display);letter-spacing:-.03em}
+.saved-auction-card p:not(.eyebrow){font-size:12px;line-height:1.6;color:var(--muted)}
+.saved-auction-card small{display:block;margin-top:6px;color:var(--accent);font-size:11px}
+.saved-auction-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.saved-auction-actions .primary-button{display:flex;align-items:center;gap:10px;white-space:nowrap;padding:0 16px;min-height:44px}
+.saved-auction-status{font:9px var(--mono);letter-spacing:.08em;color:var(--accent)}
+@media(max-width:700px){.saved-auction-wrap{padding:12px 13px 0}.saved-auction-card{align-items:flex-start;flex-direction:column;padding:17px;gap:15px}.saved-auction-actions{width:100%}.saved-auction-actions .primary-button{width:100%;justify-content:space-between}}
