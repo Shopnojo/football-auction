@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { LoaderCircle, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { completeGoogleSignIn } from "@/lib/supabase-rest";
 
 export default function AuthCallbackPage() {
@@ -35,7 +36,7 @@ export default function AuthCallbackPage() {
         <p className="font-mono text-[10px] tracking-[.18em] text-[#9d321c]">DRAFTLEDGER / GOOGLE SIGN-IN</p>
         <h1 className="mt-3 font-serif text-3xl">{failed ? "Sign-in needs attention." : "Securing your account."}</h1>
         <p role="status" className="mt-4 break-words text-sm leading-6 text-[#77766e]">{message}</p>
-        {failed && <a href="/" className="mt-6 inline-flex min-h-11 items-center bg-[#9d321c] px-5 text-xs font-semibold tracking-widest text-white">BACK TO DRAFTLEDGER ↗</a>}
+        {failed && <Link href="/" className="mt-6 inline-flex min-h-11 items-center bg-[#9d321c] px-5 text-xs font-semibold tracking-widest text-white">BACK TO DRAFTLEDGER ↗</Link>}
       </section>
     </main>
   );
