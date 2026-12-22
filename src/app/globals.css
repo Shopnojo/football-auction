@@ -156,6 +156,6 @@ body{font-size:15px}.topbar{height:64px;padding:0 2.4%;gap:22px}.brand{font-size
 .player-flag-stage>div:first-child{background-color:transparent}
 .player-flag-stage .player-portrait{background-color:rgba(232,229,220,.58)}
 .player-flag-stage .player-profile-panel{background:rgba(251,250,246,.28);border-radius:14px;padding:10px}
-.player-flag-stage .player-profile-panel .rounded-xl{background-color:rgba(240,238,231,.88)}
+.player-flag-stage .player-profile-panel .rounded-xl{background-color:transparent}
 .player-flag-stage .player-profile-panel .player-rating-card{background:linear-gradient(145deg,rgba(255,242,233,.96),rgba(247,223,209,.94))}
 @media(max-width:560px){.player-flag-stage::before{background-position:center;background-size:cover}.player-flag-stage .player-profile-panel{padding:7px}}
